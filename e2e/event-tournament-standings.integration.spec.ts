@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { RoundScorecardSummary, ScorecardDetail } from "../src/types/round";
-import type { TournamentStandings } from "../src/types/trip";
+import type { PrizeRecalculationResponse, PrizeSchedule, TournamentStandings } from "../src/types/trip";
 
 // Integration test uses the real API and PostgreSQL. Refuse to write unless
 // STS is running against the dedicated E2E database.
@@ -11,7 +11,7 @@ test.beforeEach(async ({ request }) => {
   expect(await response.json()).toEqual({ profile: "e2e", database: "myrtle_trip_e2e_test" });
 });
 
-test("recalculate two-round tournament standings after correcting an earlier finalized round", async ({ page, request }) => {
+test("persist round and tournament prizes through finalization, tie, winner correction and payout tracking", async ({ page, request }) => {
   // Two scratch golfers compete in both Low Net and Low Gross over two rounds.
   test.setTimeout(120_000);
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
@@ -81,6 +81,7 @@ test("recalculate two-round tournament standings after correcting an earlier fin
   await page.goto("/trips/new");
   await expect(page.getByRole("heading", { name: "Create Event" })).toBeVisible();
   await page.getByLabel("Event Name").fill(eventName);
+  await page.getByLabel("Entry Fee").fill("150");
   await page.getByLabel("Event Code").fill(`MULTI_${token}`);
   await page.getByLabel("Event Start Date").fill("2027-09-01");
   await page.getByLabel("Event End Date").fill("2027-09-05");
@@ -122,6 +123,68 @@ test("recalculate two-round tournament standings after correcting an earlier fin
     enabled: true, lowNetEnabled: true, lowGrossEnabled: true,
     rounds: plannedRounds.map(round => ({ plannedRoundId: round.plannedRoundId, configured: true, included: true })),
   });
+
+  const prizePath = `/api/trips/${tripId}/prizes`;
+  const netKey = "TOURNAMENT_LOW_NET";
+  const grossKey = "TOURNAMENT_LOW_GROSS";
+  const firstKey = "ROUND_NUMBER_1_EVENT_INDIVIDUAL_LOW_NET";
+  const secondKey = "ROUND_NUMBER_2_EVENT_INDIVIDUAL_LOW_NET";
+  const configuredPayouts: Record<string, number[]> = {
+    [netKey]: [100, 40], [grossKey]: [80, 20], [firstKey]: [30, 10], [secondKey]: [20],
+  };
+  const prizeRequest = await test.step("Configure the four independent prize schedules", async () => {
+    const response = await request.get(prizePath);
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const schedules = await response.json() as PrizeSchedule[];
+    expect(schedules.map(schedule => schedule.gameKey).sort()).toEqual(Object.keys(configuredPayouts).sort());
+    const data = { schedules: schedules.map(schedule => ({
+      gameKey: schedule.gameKey, gameName: schedule.gameName,
+      resultScope: schedule.resultScope, payoutUnit: schedule.payoutUnit,
+      payouts: configuredPayouts[schedule.gameKey].map((amountPerPlayer, index) => ({
+        finishingPlace: index + 1, amountPerPlayer,
+      })),
+    })) };
+    const saved = await request.put(prizePath, { data });
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    const persisted = await request.get(prizePath);
+    expect(persisted.ok(), await persisted.text()).toBeTruthy();
+    const savedSchedules = await persisted.json() as PrizeSchedule[];
+    for (const schedule of data.schedules) {
+      expect(savedSchedules.find(item => item.gameKey === schedule.gameKey)).toMatchObject(schedule);
+    }
+    return data;
+  });
+
+  const readWinnings = async () => {
+    const response = await request.get(`${prizePath}/winnings`);
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return await response.json() as PrizeRecalculationResponse;
+  };
+
+  // Compare actual persisted rows, not just the amounts computed by the standings API.
+  // The signature includes schedule, recipient, rank and amount; count also catches duplicates.
+  type ExpectedPrize = [key: string, playerIndex: number, rank: number, amount: number];
+  const expectWinnings = async (expected: ExpectedPrize[]) => {
+    const actual = await readWinnings();
+    expect(actual.tripId).toBe(tripId);
+    expect(actual.winnings).toHaveLength(expected.length);
+    expect(actual.winnings.map(w => [w.gameKey, w.playerId, w.sourceRank, w.amount].join(":")).sort())
+      .toEqual(expected.map(([key, index, rank, amount]) => [key, playerIds[index], rank, amount].join(":")).sort());
+    for (const winning of actual.winnings) {
+      expect(winning.winningId).toBeGreaterThan(0);
+      const roundId = winning.gameKey === firstKey ? firstRound.roundId :
+        winning.gameKey === secondKey ? secondRound.roundId : null;
+      expect(winning.roundId ?? null).toBe(roundId);
+    }
+    const totals = playerIds.map((playerId, index) => ({
+      playerId, playerName: playerNames[index],
+      totalAmount: expected.filter(row => row[1] === index).reduce((sum, row) => sum + row[3], 0),
+    })).filter(row => row.totalAmount > 0).sort((a, b) => a.playerId - b.playerId);
+    expect(actual.playerTotals.map(({ playerId, playerName, totalAmount }) =>
+      ({ playerId, playerName, totalAmount })).sort((a, b) => a.playerId - b.playerId)).toEqual(totals);
+    expect(actual.totalAmount).toBe(expected.reduce((sum, row) => sum + row[3], 0));
+    return actual;
+  };
 
   await page.goto(`/trips/${tripId}`);
   const startButton = page.getByRole("button", { name: "Start Event", exact: true });
@@ -231,6 +294,7 @@ test("recalculate two-round tournament standings after correcting an earlier fin
           playerId: playerIds[index], playerName: playerNames[index], position: place + 1,
           totalScore: total, totalToPar: total - completedRounds * 72,
           completedRounds, tournamentComplete: final,
+          money: final ? configuredPayouts[competition === "LOW_NET" ? netKey : grossKey][place] : null,
           rounds: roundScores[index].map((score, i) => ({
             roundId: rounds[i].roundId, roundNumber: i + 1, score, toPar: score - 72,
           })),
@@ -255,25 +319,81 @@ test("recalculate two-round tournament standings after correcting an earlier fin
         await expect(cells.nth(2)).toHaveText(String(r1));
         await expect(cells.nth(4)).toHaveText(String(r2));
         await expect(cells.nth(6)).toHaveText(String(r1 + r2));
+        const prize = configuredPayouts[competition === "LOW_NET" ? netKey : grossKey][place];
+        await expect(cells.nth(8)).toHaveText(`$${prize.toFixed(2)}`);
       }
     }
   };
 
-  await playRound(firstRound.roundId, [a, b]);
-  await expectStandings([[79], [78]], false, [1, 0]);
+  const roundTwoTie: ExpectedPrize[] = [[secondKey, 0, 1, 10], [secondKey, 1, 1, 10]];
+  const initialPrizes: ExpectedPrize[] = [
+    [firstKey, 1, 1, 30], [firstKey, 0, 2, 10], ...roundTwoTie,
+    [netKey, 1, 1, 100], [netKey, 0, 2, 40],
+    [grossKey, 1, 1, 80], [grossKey, 0, 2, 20],
+  ];
+  const correctedPrizes: ExpectedPrize[] = [
+    [firstKey, 0, 1, 30], [firstKey, 1, 2, 10], ...roundTwoTie,
+    [netKey, 0, 1, 100], [netKey, 1, 2, 40],
+    [grossKey, 0, 1, 80], [grossKey, 1, 2, 20],
+  ];
 
-  await playRound(secondRound.roundId, [second, second]);
-  await expectStandings([[79, 72], [78, 72]], true, [1, 0]);
-  await expectVisibleStandings([[79, 72], [78, 72]], [1, 0]);
+  await test.step("Only finalized rounds are payable; unfinished tournament pays nothing", async () => {
+    await expectWinnings([]);
+    await playRound(firstRound.roundId, [a, b]);
+    await expectStandings([[79], [78]], false, [1, 0]);
+    await expectWinnings([[firstKey, 1, 1, 30], [firstKey, 0, 2, 10]]);
+  });
+
+  await test.step("Finalization persists both tournaments and round-two tied prizes", async () => {
+    await playRound(secondRound.roundId, [second, second]);
+    await expectStandings([[79, 72], [78, 72]], true, [1, 0]);
+    await expectVisibleStandings([[79, 72], [78, 72]], [1, 0]);
+    await expectWinnings(initialPrizes); // B $220, A $80
+  });
 
   const completed = await request.post(`/api/trips/${tripId}/complete`);
   expect(completed.ok(), await completed.text()).toBeTruthy();
   const enabled = await request.post(`/api/trips/${tripId}/correction-mode/enable`);
   expect(enabled.ok(), await enabled.text()).toBeTruthy();
+  await test.step("Correct to a tie and verify pooled prizes before correcting to a new winner", async () => {
+    const tiedA = a.map((score, i) => i === 3 ? 6 : score); // 78
+    const tied = await request.put(`/api/rounds/${firstRound.roundId}/corrections`, {
+      data: { playerCorrections: [{ playerId: playerIds[0], holes: tiedA }], refreshHandicaps: false },
+    });
+    expect(tied.ok(), await tied.text()).toBeTruthy();
+    await expectCard(firstRound.roundId, 0, tiedA);
+    await expectWinnings([
+      [firstKey, 0, 1, 20], [firstKey, 1, 1, 20], ...roundTwoTie,
+      [netKey, 0, 1, 70], [netKey, 1, 1, 70],
+      [grossKey, 0, 1, 50], [grossKey, 1, 1, 50],
+    ]);
+    for (const competition of competitions) {
+      const response = await request.get(`/api/trips/${tripId}/tournament-standings?competition=${competition}`);
+      expect(response.ok(), await response.text()).toBeTruthy();
+      const standings = await response.json() as TournamentStandings;
+      expect(standings.leaderboardFinal).toBe(true);
+      expect(standings.rows).toHaveLength(2);
+      for (const id of playerIds) {
+        expect(standings.rows.find(row => row.playerId === id)).toMatchObject({
+          position: 1, totalScore: 150, money: competition === "LOW_NET" ? 70 : 50,
+        });
+      }
+    }
+  });
+
   const corrected = await request.put(`/api/rounds/${firstRound.roundId}/corrections`, {
     data: { playerCorrections: [{ playerId: playerIds[0], holes: correctedA }], refreshHandicaps: false },
   });
   expect(corrected.ok(), await corrected.text()).toBeTruthy();
+  // Check the automatically recalculated rows BEFORE invoking the explicit recalculate endpoint.
+  await expectWinnings(correctedPrizes);
+  await test.step("Repeated recalculation replaces rather than duplicates prize rows", async () => {
+    for (let i = 0; i < 2; i++) {
+      const recalculated = await request.post(`${prizePath}/recalculate`);
+      expect(recalculated.ok(), await recalculated.text()).toBeTruthy();
+      await expectWinnings(correctedPrizes);
+    }
+  });
   const disabled = await request.post(`/api/trips/${tripId}/correction-mode/disable`);
   expect(disabled.ok(), await disabled.text()).toBeTruthy();
 
@@ -291,4 +411,55 @@ test("recalculate two-round tournament standings after correcting an earlier fin
   await expectCard(secondRound.roundId, 1, second);
   await expectStandings([[76, 72], [78, 72]], true, [0, 1]);
   await expectVisibleStandings([[76, 72], [78, 72]], [0, 1]);
+
+  await test.step("Locked event preserves persisted prize rows and rejects unauthorized changes", async () => {
+    const before = await expectWinnings(correctedPrizes);
+    const lockedRecalculate = await request.post(`${prizePath}/recalculate`);
+    expect(lockedRecalculate.status(), await lockedRecalculate.text()).toBe(409);
+    const lockedSetup = await request.put(prizePath, { data: prizeRequest });
+    expect(lockedSetup.status(), await lockedSetup.text()).toBe(409);
+    const after = await expectWinnings(correctedPrizes);
+    expect(after.winnings.map(w => w.winningId).sort()).toEqual(before.winnings.map(w => w.winningId).sort());
+
+    await page.goto(`/trips/${tripId}/prizes`);
+    await expect(page.getByRole("button", { name: "Prize Setup Locked", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Recalculate Prize Winnings", exact: true })).toBeDisabled();
+  });
+
+  await test.step("Winning Detail displays corrected totals and persists paid/unpaid changes", async () => {
+    await page.goto(`/trips/${tripId}/winning-detail`);
+    const table = page.locator(".winning-detail-print-table-wrap table");
+    const rowA = table.locator("tbody tr").filter({ hasText: playerNames[0] });
+    const rowB = table.locator("tbody tr").filter({ hasText: playerNames[1] });
+    await expect(rowA.locator("td").nth(1)).toHaveText("$220");
+    await expect(rowB.locator("td").nth(1)).toHaveText("$80");
+    await expect(page.getByText("Total Payout: $300", { exact: true })).toBeVisible();
+
+    const paidA = rowA.getByRole("checkbox");
+    const paidB = rowB.getByRole("checkbox");
+    await expect(paidA).not.toBeChecked();
+    await expect(paidB).not.toBeChecked();
+    const setPaid = async (paid: boolean) => {
+      const [response] = await Promise.all([
+        page.waitForResponse(res => new URL(res.url()).pathname ===
+          `${prizePath}/players/${playerIds[0]}/paid` && res.request().method() === "PUT"),
+        paidA.setChecked(paid),
+      ]);
+      expect(response.ok(), await response.text()).toBeTruthy();
+      const current = await expectWinnings(correctedPrizes);
+      const aTotal = current.playerTotals.find(row => row.playerId === playerIds[0]);
+      expect(aTotal?.paid).toBe(paid);
+      if (paid) expect(aTotal?.paidAt).toBeTruthy();
+      else expect(aTotal?.paidAt ?? null).toBeNull();
+      expect(current.playerTotals.find(row => row.playerId === playerIds[1])?.paid).toBe(false);
+      await page.reload();
+      if (paid) await expect(paidA).toBeChecked();
+      else await expect(paidA).not.toBeChecked();
+      await expect(paidB).not.toBeChecked();
+      await expect(page.getByText(`Paid: $${paid ? 220 : 0}`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`Unpaid: $${paid ? 80 : 300}`, { exact: true })).toBeVisible();
+    };
+    await setPaid(true);
+    await setPaid(false);
+  });
 });
