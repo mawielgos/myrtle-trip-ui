@@ -12,7 +12,7 @@ test.beforeEach(async ({ request }) => {
   expect(await response.json()).toEqual({ profile: "e2e", database: "myrtle_trip_e2e_test" });
 });
 
-test("correct a finalized scorecard and persist the new winner, totals and audit history", async ({ page, request }) => {
+test("reject incomplete finalized corrections and persist valid score and participation corrections", async ({ page, request }) => {
   // Two players compete in a scratch event. A single hole correction changes the winner.
   test.setTimeout(120_000);
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
@@ -243,7 +243,7 @@ test("correct a finalized scorecard and persist the new winner, totals and audit
   const correctedA = scoresA.map((score, index) => index === 3 ? 4 : score); // 76 / AGS 76
 
   // Verify both raw hole scores and calculated values in the database-backed read model.
-  const expectScorecard = async (index: number, scores: number[], gross: number, adjusted: number) => {
+  const expectScorecard = async (index: number, scores: Array<number | null>, gross: number, adjusted: number) => {
     const response = await request.get(`/api/scorecards/${scorecardIds[index]}`);
     expect(response.ok(), await response.text()).toBeTruthy();
     const detail = await response.json() as ScorecardDetail;
@@ -258,8 +258,9 @@ test("correct a finalized scorecard and persist the new winner, totals and audit
       adjustedStrokes: hole.adjustedStrokes,
       netStrokes: hole.netStrokes,
     }))).toEqual(scores.map((score, i) => ({
-      holeNumber: i + 1, strokes: score, adjustedStrokes: Math.min(score, 6), netStrokes: score,
+      holeNumber: i + 1, strokes: score, adjustedStrokes: score == null ? null : Math.min(score, 6), netStrokes: score,
     })));
+    return detail;
   };
   const expectInputs = async (index: number, scores: number[]) => {
     await expect(inputs(index)).toHaveCount(18);
@@ -359,6 +360,25 @@ test("correct a finalized scorecard and persist the new winner, totals and audit
   await expectResults(1, 0, 79);
   expect(await readAudit()).toHaveLength(0);
 
+  // One valid change plus one incomplete scorecard must be rejected atomically.
+  // This request deliberately bypasses the UI and updates two cards.
+  const incompleteB: Array<number | null> = [...scoresB];
+  incompleteB[0] = null;
+  const rejected = await request.put(`/api/rounds/${round.roundId}/corrections`, {
+    data: { playerCorrections: [
+      { playerId: playerIds[0], holes: correctedA },
+      { playerId: playerIds[1], holes: incompleteB },
+    ], refreshHandicaps: false },
+  });
+  expect(rejected.status(), await rejected.text()).toBe(409);
+  expect((await rejected.json()).error).toContain("Finalized round correction requires complete scorecards");
+  await expectFinalized();
+  await expectScorecard(0, scoresA, 79, 78);
+  await expectScorecard(1, scoresB, 78, 78);
+  expect(await readAudit()).toHaveLength(0);
+  await page.reload();
+  await expectResults(1, 0, 79);
+
   // Follow the distinct post-finalization correction workflow from Results.
   await page.getByRole("button", { name: "Edit Corrections", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/rounds/${round.roundId}/scoring$`));
@@ -366,6 +386,28 @@ test("correct a finalized scorecard and persist the new winner, totals and audit
   await expectInputs(1, scoresB);
   await expect(saveCorrections).toBeDisabled();
   await expect(finalize).toHaveCount(0);
+
+  // Verify the actual UI does not silently save an erased required hole.
+  await inputs(0).nth(0).fill("");
+  await expect(saveCorrections).toBeEnabled();
+  const [rejectedUi] = await Promise.all([
+    page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/rounds/${round.roundId}/corrections` &&
+      response.request().method() === "PUT",
+    ),
+    saveCorrections.click(),
+  ]);
+  expect(rejectedUi.status(), await rejectedUi.text()).toBe(409);
+  await expect(page.getByText(/Finalized round correction requires complete scorecards/)).toBeVisible();
+  await expect(inputs(0).nth(0)).toHaveValue("");
+  await expect(saveCorrections).toBeEnabled();
+  await expectScorecard(0, scoresA, 79, 78);
+  await expectScorecard(1, scoresB, 78, 78);
+  expect(await readAudit()).toHaveLength(0);
+  await expectFinalized();
+
+  // Repair the local draft and apply the valid hole-4 correction.
+  await inputs(0).nth(0).fill(String(scoresA[0]));
   await inputs(0).nth(3).fill("4");
   await expect(saveCorrections).toBeEnabled();
   const [correction] = await Promise.all([
@@ -405,4 +447,51 @@ test("correct a finalized scorecard and persist the new winner, totals and audit
   await expectResults(0, 1, 76);
   await expect(page.getByText("Finalized", { exact: true })).toBeVisible();
   await expectFinalized();
+
+  // A player who withdraws after hole 9 may legitimately leave holes 10–18
+  // empty. The same correction operation changes status and scores together.
+  const withdrawnB: Array<number | null> = [...scoresB.slice(0, 9), ...Array(9).fill(null)];
+  const withdraw = await request.put(`/api/rounds/${round.roundId}/corrections`, {
+    data: {
+      participationCorrections: [{ scorecardId: scorecardIds[1], participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9 }],
+      playerCorrections: [{ playerId: playerIds[1], holes: withdrawnB }],
+      refreshHandicaps: false,
+    },
+  });
+  expect(withdraw.ok(), await withdraw.text()).toBeTruthy();
+  expect(await expectScorecard(1, withdrawnB, 42, 42)).toMatchObject({
+    participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9,
+  });
+  await expectFinalized();
+
+  // The alternate participation API must not reopen the golfer's required
+  // holes without the scores. Rejection must preserve the withdrawn state.
+  const auditBeforeReactivation = await readAudit();
+  const reactivation = await request.patch(`/api/scorecards/${scorecardIds[1]}/participation`, {
+    data: { participationStatus: "ACTIVE", withdrawalHoleNumber: null },
+  });
+  expect(reactivation.status(), await reactivation.text()).toBe(409);
+  expect((await reactivation.json()).error).toContain("Finalized round correction requires complete scorecards");
+  expect(await expectScorecard(1, withdrawnB, 42, 42)).toMatchObject({
+    participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9,
+  });
+  await expectFinalized();
+  expect(await readAudit()).toEqual(auditBeforeReactivation);
+
+  // Reactivating with all 18 scores in one correction is valid.
+  const restored = await request.put(`/api/rounds/${round.roundId}/corrections`, {
+    data: {
+      participationCorrections: [{ scorecardId: scorecardIds[1], participationStatus: "ACTIVE", withdrawalHoleNumber: null }],
+      playerCorrections: [{ playerId: playerIds[1], holes: scoresB }],
+      refreshHandicaps: false,
+    },
+  });
+  expect(restored.ok(), await restored.text()).toBeTruthy();
+  expect(await expectScorecard(1, scoresB, 78, 78)).toMatchObject({
+    participationStatus: "ACTIVE", withdrawalHoleNumber: null,
+  });
+  await expectScorecard(0, correctedA, 76, 76);
+  await expectFinalized();
+  await page.reload();
+  await expectResults(0, 1, 76);
 });
