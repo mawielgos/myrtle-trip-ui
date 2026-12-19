@@ -1,0 +1,414 @@
+import { expect, test, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import type { RoundReadinessResponse, RoundScorecardSummary, ScorecardDetail, RoundScrambleScoreResponse } from "../src/types/round";
+import type { RoundEventType, RoundEventsResultResponse } from "../src/types/roundEvent";
+
+// Independent events and players for each case; all writes go to the guarded E2E database.
+test.beforeEach(async ({ request }) => {
+  test.setTimeout(120_000);
+  const response = await request.get("/api/e2e/identity");
+  expect(response.ok(), "Start the backend using the e2e profile on port 8081").toBeTruthy();
+  expect(await response.json()).toEqual({ profile: "e2e", database: "myrtle_trip_e2e_test" });
+});
+
+type TeamFormat = {
+  eventType: RoundEventType;
+  format: string;
+  name: string;
+  teamSize: number;
+};
+
+type Team = { roundTeamId: number; teamNumber: number; teamName: string; players: { playerId: number; playerOrder: number }[] };
+type Group = { groupNumber: number; teeTime: string | null; startingHole: number | null; players: { playerId: number; seatOrder: number }[] };
+type ExpectedTeam = { total: number; placement: number; holes: number[]; points: number };
+
+const teamNames = ["E2E Team A", "E2E Team B"];
+const filled = (score: number, count = 18) => Array<number>(count).fill(score);
+const sum = (scores: number[]) => scores.reduce((total, score) => total + score, 0);
+
+async function ok(response: APIResponse) {
+  expect(response.ok(), `${response.status()} ${response.url()} ${await response.text()}`).toBeTruthy();
+  return response;
+}
+
+async function createTeamRound(request: APIRequestContext, format: TeamFormat, shortTeam = false) {
+  const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
+  const playerIds: number[] = [];
+  const playerCount = format.teamSize * 2 - (shortTeam ? 1 : 0);
+  for (let i = 0; i < playerCount; i++) {
+    const created = await ok(await request.post("/api/players", {
+      data: {
+        firstName: "Playwright", lastName: `Team${token}${i + 1}`,
+        displayName: `Playwright Team${token}${i + 1}`, active: true, gender: "M",
+      },
+    }));
+    const playerId = (await created.json()).playerId as number;
+    expect(playerId).toBeGreaterThan(0);
+    playerIds.push(playerId);
+  }
+  expect(new Set(playerIds).size).toBe(playerCount);
+
+  const course = await ok(await request.post("/api/admin/courses", {
+    data: {
+      legacyCourseNumber: null, courseName: `Playwright Team Course ${token}`,
+      location: "E2E Test", addressLine1: "", addressLine2: "", city: "", state: "",
+      postalCode: "", phoneNumber: "", websiteUrl: "", active: true,
+    },
+  }));
+  const courseId = (await course.json()).courseId as number;
+  const tee = await ok(await request.post(`/api/admin/courses/${courseId}/tees`, {
+    data: {
+      teeName: "E2E White", effectiveDate: null, retiredDate: null,
+      courseRating: 72, slope: 125, parTotal: 72, yardageTotal: 6200, active: true,
+    },
+  }));
+  const teeId = (await tee.json()).teeId as number;
+  await ok(await request.put(`/api/admin/courses/tees/${teeId}/holes`, {
+    data: Array.from({ length: 18 }, (_, i) => ({
+      holeNumber: i + 1, par: 4, handicap: i + 1, yardage: i < 10 ? 345 : 344,
+      womenPar: null, womenHandicap: null,
+    })),
+  }));
+
+  const createdTrip = await ok(await request.post("/api/trips", {
+    data: {
+      name: `Playwright ${format.name} ${token}`, tripYear: 2027, tripCode: `TEAM_${token}`,
+      entryFee: 0, tripStartDate: "2027-09-01", tripEndDate: "2027-09-02",
+      plannedRoundCount: 1, handicapsEnabled: false, playerIds,
+    },
+  }));
+  const tripId = await createdTrip.json() as number;
+  expect(tripId).toBeGreaterThan(0);
+
+  await ok(await request.put(`/api/trips/${tripId}/planned-rounds`, {
+    data: { rounds: [{
+      roundNumber: 1, roundDate: "2027-09-02", courseId, defaultTeeId: teeId,
+      format: format.format, includeInFourDayStandings: false,
+      scrambleTeamSize: format.eventType === "TEAM_SCRAMBLE" ? format.teamSize : null,
+      events: [{ eventType: format.eventType, eventName: format.name, eventOrder: 1, teamSize: format.teamSize, handicapPercent: 100 }],
+    }] },
+  }));
+  await ok(await request.post(`/api/trips/${tripId}/initialize`));
+  const rounds = await (await ok(await request.get(`/api/trips/${tripId}/rounds`))).json() as { roundId: number; roundNumber: number }[];
+  expect(rounds).toHaveLength(1);
+  const roundId = rounds[0].roundId;
+  expect(roundId).toBeGreaterThan(0);
+  const roundPath = `/api/rounds/${roundId}`;
+
+  const rawCards = await (await ok(await request.get(`${roundPath}/scorecards`))).json() as RoundScorecardSummary[];
+  expect(rawCards).toHaveLength(playerCount);
+  // Preserve the deliberate team/player order instead of relying on repository ordering.
+  const cards = playerIds.map(playerId => {
+    const card = rawCards.find(c => c.playerId === playerId);
+    expect(card).toBeDefined();
+    expect(card!.scorecardId).toBeGreaterThan(0);
+    return card!;
+  });
+  const teamCards = [cards.slice(0, format.teamSize), cards.slice(format.teamSize)];
+  const assignment = { teams: teamCards.map((members, teamIndex) => ({
+    teamNumber: teamIndex + 1, teamName: teamNames[teamIndex],
+    players: members.map((card, playerIndex) => ({
+      playerId: card.playerId, scorecardId: card.scorecardId,
+      playerOrder: playerIndex + 1, roundTeeId: card.roundTeeId,
+    })),
+  })) };
+
+  const readTeams = async () => {
+    const teams = await (await ok(await request.get(`${roundPath}/teams`))).json() as Team[];
+    return teams.sort((a, b) => a.teamNumber - b.teamNumber);
+  };
+  const readGroups = async () => {
+    const result = await (await ok(await request.get(`${roundPath}/groups`))).json() as { groups: Group[] };
+    return result.groups.sort((a, b) => a.groupNumber - b.groupNumber);
+  };
+  const readiness = async () => await (await ok(await request.get(`${roundPath}/readiness`))).json() as RoundReadinessResponse;
+
+  await ok(await request.put(`${roundPath}/teams`, { data: assignment }));
+  const teams = await readTeams();
+  expect(teams).toHaveLength(2);
+  for (const [index, team] of teams.entries()) {
+    expect(team.roundTeamId).toBeGreaterThan(0);
+    expect(team).toMatchObject({
+      teamNumber: index + 1, teamName: teamNames[index],
+      players: teamCards[index].map((card, playerIndex) => ({
+        playerId: card.playerId, playerOrder: playerIndex + 1,
+      })),
+    });
+  }
+
+  const expectedGroups = format.teamSize === 2 ? [playerIds] :
+    teamCards.map(members => members.map(card => card.playerId));
+  // 2-Man Low Net creates adjacent paired teams in one tee-sheet group but
+  // readiness also requires tee-time logistics. Two-player scrambles use
+  // an explicit tee-sheet group, as their teams need not be foursomes.
+  if (format.eventType === "TEAM_TWO_MAN_LOW_NET") {
+    const auto = await readGroups();
+    expect(auto.map(group => group.players.map(player => player.playerId))).toEqual(expectedGroups);
+    expect(await readiness()).toMatchObject({ groupsReady: false, readyForScoring: false });
+  }
+
+  if (format.teamSize < 4) {
+    await ok(await request.put(`${roundPath}/groups`, { data: {
+      assignments: expectedGroups.flatMap((members, groupIndex) => members.map((playerId, index) => {
+        const card = cards.find(value => value.playerId === playerId)!;
+        return {
+          playerId, scorecardId: card.scorecardId, roundTeeId: card.roundTeeId,
+          groupNumber: groupIndex + 1, seatOrder: index + 1,
+        };
+      })),
+      groupTeeTimes: expectedGroups.map((_, index) => ({
+        groupNumber: index + 1, teeTime: index === 0 ? "08:00:00" : "08:10:00", startingHole: 1,
+      })),
+    } }));
+  }
+  const groups = await readGroups();
+  expect(groups.map(group => group.players.map(player => player.playerId))).toEqual(expectedGroups);
+  if (format.teamSize === 2) {
+    expect(groups[0].teeTime).toMatch(/^08:00/);
+    expect(groups[0].startingHole).toBe(1);
+  }
+
+  if (!shortTeam) {
+    const current = await readiness();
+    expect(current, JSON.stringify(current.blockingIssues)).toMatchObject({
+      teamsReady: true, groupsReady: true, readyForScoring: true, readyForFinalization: false,
+    });
+  }
+  return { request, tripId, roundId, roundPath, cards, teams, format, readTeams, readGroups, readiness };
+}
+type TeamFixture = Awaited<ReturnType<typeof createTeamRound>>;
+
+async function saveIndividualScores(f: TeamFixture, scores: (number | null)[][]) {
+  await ok(await f.request.put(`${f.roundPath}/scores/bulk`, {
+    data: { scorecards: f.cards.map((card, index) => ({ playerId: card.playerId, holes: scores[index] })) },
+  }));
+}
+
+async function expectPlayerScores(f: TeamFixture, scores: (number | null)[][]) {
+  for (const [index, card] of f.cards.entries()) {
+    const persisted = await (await ok(await f.request.get(`/api/scorecards/${card.scorecardId}`))).json() as ScorecardDetail;
+    expect(persisted).toMatchObject({
+      scorecardId: card.scorecardId, playerId: card.playerId, courseHandicap: 0, playingHandicap: 0,
+    });
+    expect(persisted.holes.map(hole => ({
+      holeNumber: hole.holeNumber, strokes: hole.strokes ?? null, netStrokes: hole.netStrokes ?? null,
+    }))).toEqual(scores[index].map((strokes, i) => ({ holeNumber: i + 1, strokes, netStrokes: strokes })));
+  }
+}
+
+async function finalize(f: TeamFixture) {
+  const ready = await f.readiness();
+  expect(ready, JSON.stringify(ready.blockingIssues)).toMatchObject({ readyForFinalization: true, missingScoreCount: 0 });
+  await ok(await f.request.post(`${f.roundPath}/finalize`));
+  expect(await f.readiness()).toMatchObject({ finalized: true, scoreEntryComplete: true, readyForFinalization: false });
+}
+
+async function expectTeamResults(page: Page, f: TeamFixture, expected: ExpectedTeam[]) {
+  const result = await (await ok(await f.request.get(`/api/round-events/round/${f.roundId}/results`))).json() as RoundEventsResultResponse;
+  const event = result.events.find(row => row.eventType === f.format.eventType);
+  expect(event).toMatchObject({ eventName: f.format.name, resultKind: "TEAM" });
+  expect(event!.teamResults).toHaveLength(2);
+  for (const [index, team] of f.teams.entries()) {
+    const target = expected[index];
+    const actual = event!.teamResults.find(value => value.teamId === team.roundTeamId);
+    expect(actual).toMatchObject({
+      teamId: team.roundTeamId, teamName: team.teamName, placement: target.placement,
+      totalGross: target.total, totalNet: target.total, totalPoints: target.points,
+    });
+    expect(actual!.holeResults.map(hole => ({
+      holeNumber: hole.holeNumber, grossScore: hole.grossScore, netScore: hole.netScore,
+    }))).toEqual(target.holes.map((score, i) => ({ holeNumber: i + 1, grossScore: score, netScore: score })));
+  }
+
+  await page.goto(`/rounds/${f.roundId}/results`);
+  await page.reload();
+  const section = page.locator(".round-results-event-result-block").filter({
+    has: page.getByRole("heading", { name: f.format.name, exact: true }),
+  });
+  await expect(section).toHaveCount(1);
+  await expect(section.locator("tbody tr")).toHaveCount(2);
+  for (const [index, team] of f.teams.entries()) {
+    const row = section.locator("tbody tr").filter({ hasText: team.teamName });
+    const tied = expected[0].placement === expected[1].placement;
+    await expect(row.locator("td").nth(0)).toHaveText(tied ? `T${expected[index].placement}` : String(expected[index].placement));
+    await expect(row.locator("td").nth(2)).toHaveText(String(expected[index].total));
+  }
+}
+
+// Score values rotate among actual team members every hole, so implementations
+// that accidentally use the first N players rather than the best N will fail.
+const strokeCases: Array<TeamFormat & { first: number[]; second: number[] }> = [
+  { eventType: "TEAM_TWO_MAN_LOW_NET", format: "TWO_MAN_LOW_NET", name: "2-Man Low Net", teamSize: 2,
+    first: filled(3), second: filled(4) },
+  { eventType: "TEAM_TWO_LOW_NET", format: "THREE_LOW_NET", name: "4-Man 2-Low Net", teamSize: 4,
+    first: filled(7), second: filled(9) },
+  { eventType: "TEAM_THREE_LOW_NET", format: "THREE_LOW_NET", name: "Three Low Net", teamSize: 4,
+    first: filled(12), second: filled(15) },
+  { eventType: "TEAM_MIDDLE_MAN", format: "MIDDLE_MAN", name: "Middle Man", teamSize: 4,
+    first: filled(9), second: filled(11) },
+  { eventType: "TEAM_ONE_TWO_THREE", format: "ONE_TWO_THREE", name: "One-Two-Three", teamSize: 4,
+    first: Array.from({ length: 18 }, (_, i) => [3, 7, 12][i % 3]),
+    second: Array.from({ length: 18 }, (_, i) => [4, 9, 15][i % 3]) },
+];
+
+for (const format of strokeCases) {
+  test(`${format.name}: persist separately assigned teams, complete scores and calculated results`, async ({ page, request }) => {
+    const f = await createTeamRound(request, format);
+    const scores = f.cards.map((_, index) => Array.from({ length: 18 }, (_, h) => {
+      const team = Math.floor(index / format.teamSize);
+      return 3 + team + ((index % format.teamSize + h) % format.teamSize);
+    }));
+    if (format.eventType === "TEAM_TWO_MAN_LOW_NET") {
+      // Even if a teammate supplies enough scores for its best-ball result,
+      // every active golfer still must complete their own scorecard.
+      const partial = scores.map((holes, i) => holes.map((score, h) => i === 0 && h === 17 ? null : score));
+      await saveIndividualScores(f, partial);
+      expect(await f.readiness()).toMatchObject({ readyForFinalization: false, missingScoreCount: 1 });
+      const rejected = await request.post(`${f.roundPath}/finalize`);
+      expect(rejected.status(), await rejected.text()).toBe(409);
+    }
+    await saveIndividualScores(f, scores);
+    await expectPlayerScores(f, scores);
+    await finalize(f);
+    await expectTeamResults(page, f, [
+      { total: sum(format.first), placement: 1, holes: format.first, points: 18 },
+      { total: sum(format.second), placement: 2, holes: format.second, points: 0 },
+    ]);
+  });
+}
+
+const scramble = (size: number): TeamFormat => ({
+  eventType: "TEAM_SCRAMBLE", format: "TEAM_SCRAMBLE", name: `${size}-Man Scramble`, teamSize: size,
+});
+async function readScramble(f: TeamFixture): Promise<RoundScrambleScoreResponse> {
+  return await (await ok(await f.request.get(`${f.roundPath}/scramble-scores`))).json();
+}
+async function saveScramble(f: TeamFixture, entryMode: "TOTAL" | "HOLES", values: (number | number[])[]) {
+  await ok(await f.request.put(`${f.roundPath}/scramble-scores`, {
+    data: { entryMode, teams: values.map((value, index) => ({
+      roundTeamId: f.teams[index].roundTeamId,
+      ...(entryMode === "TOTAL" ? { totalScore: value } : { holes: value }),
+    })) },
+  }));
+}
+const scrambleResult = (total: number, placement: number, holes: number[] = []): ExpectedTeam =>
+  ({ total, placement, holes, points: 0 });
+
+test("2-Man Scramble: total-only scoring, incomplete finalization guard and corrected winner", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(2));
+  await saveScramble(f, "TOTAL", [68]);
+  expect(await f.readiness()).toMatchObject({ readyForFinalization: false, missingScoreCount: 1 });
+  const rejected = await request.post(`${f.roundPath}/finalize`);
+  expect(rejected.status(), await rejected.text()).toBe(409);
+  await saveScramble(f, "TOTAL", [68, 70]);
+  const saved = await readScramble(f);
+  expect(saved.entryMode).toBe("TOTAL");
+  expect(saved.teams.map(t => t.totalScore)).toEqual([68, 70]);
+  expect(saved.teams.every(t => t.holes?.length === 18 && t.holes.every(hole => hole == null))).toBe(true);
+  await finalize(f);
+  await expectTeamResults(page, f, [scrambleResult(68, 1), scrambleResult(70, 2)]);
+
+  await ok(await request.post(`/api/trips/${f.tripId}/complete`));
+  const locked = await request.put(`${f.roundPath}/scramble-scores`, { data: {
+    entryMode: "TOTAL", teams: [{ roundTeamId: f.teams[0].roundTeamId, totalScore: 73 }],
+  } });
+  expect(locked.status(), await locked.text()).toBe(409);
+  await ok(await request.post(`/api/trips/${f.tripId}/correction-mode/enable`));
+  const modeChange = await request.put(`${f.roundPath}/scramble-scores`, { data: {
+    entryMode: "HOLES", teams: [{ roundTeamId: f.teams[0].roundTeamId, holes: filled(4) }],
+  } });
+  expect(modeChange.status(), await modeChange.text()).toBe(409);
+  expect((await readScramble(f)).teams.map(t => t.totalScore)).toEqual([68, 70]);
+  await saveScramble(f, "TOTAL", [73, 70]);
+  await ok(await request.post(`/api/trips/${f.tripId}/correction-mode/disable`));
+  expect((await readScramble(f)).teams.map(t => t.totalScore)).toEqual([73, 70]);
+  await expectTeamResults(page, f, [scrambleResult(73, 2), scrambleResult(70, 1)]);
+});
+
+test("3-Man Scramble: switching from hole scores to total scores clears the previous entry mode", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(3));
+  const a = filled(4);
+  const b = [...filled(3, 3), ...filled(4, 15)];
+  await saveScramble(f, "HOLES", [a, b]);
+  const holes = await readScramble(f);
+  expect(holes.entryMode).toBe("HOLES");
+  expect(holes.teams.map(t => t.holes)).toEqual([a, b]);
+  await saveScramble(f, "TOTAL", [66, 69]);
+  const totals = await readScramble(f);
+  expect(totals.entryMode).toBe("TOTAL");
+  expect(totals.teams.map(t => t.totalScore)).toEqual([66, 69]);
+  expect(totals.teams.every(t => t.holes?.length === 18 && t.holes.every(h => h == null))).toBe(true);
+  await finalize(f);
+  await expectTeamResults(page, f, [scrambleResult(66, 1), scrambleResult(69, 2)]);
+});
+
+test("4-Man Scramble: all 18 team holes persist and sum into tied gross standings", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(4));
+  // Both teams finish at 68, but their hole-by-hole scores differ.
+  const a = [...filled(3, 4), ...filled(4, 14)];
+  const b = [...filled(4, 14), ...filled(3, 4)];
+  const invalid = await request.put(`${f.roundPath}/scramble-scores`, { data: {
+    entryMode: "HOLES", teams: [{ roundTeamId: f.teams[0].roundTeamId, holes: a.slice(0, 17) }],
+  } });
+  expect(invalid.status(), await invalid.text()).toBe(400);
+  await saveScramble(f, "HOLES", [a, b]);
+  const saved = await readScramble(f);
+  expect(saved.entryMode).toBe("HOLES");
+  expect(saved.teams.map(t => t.totalScore ?? null)).toEqual([null, null]);
+  expect(saved.teams.map(t => t.holes)).toEqual([a, b]);
+  await finalize(f);
+  await expectTeamResults(page, f, [scrambleResult(68, 1, a), scrambleResult(68, 1, b)]);
+});
+
+test("4-Man 2-Low Net: withdrawal after nine holes uses remaining teammates and valid finalized restoration", async ({ page, request }) => {
+  const f = await createTeamRound(request, strokeCases[1]);
+  const wd = f.cards[0];
+  const participationPath = `/api/scorecards/${wd.scorecardId}/participation`;
+  const complete = [3, 4, 5, 6, 4, 5, 6, 7].map(score => filled(score));
+  await ok(await request.patch(participationPath, { data: { participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9 } }));
+  const partial = complete.map((holes, i) => holes.map((score, h) => i === 0 && h >= 9 ? null : score));
+  await saveIndividualScores(f, partial);
+  await expectPlayerScores(f, partial);
+  const withdrawn = await (await ok(await request.get(`/api/scorecards/${wd.scorecardId}`))).json();
+  expect(withdrawn).toMatchObject({ participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9, grossScore: 27 });
+  await finalize(f);
+  await expectTeamResults(page, f, [
+    { total: 144, placement: 1, holes: [...filled(7, 9), ...filled(9, 9)], points: 9 },
+    { total: 162, placement: 2, holes: filled(9), points: 0 },
+  ]);
+  const invalid = await request.patch(participationPath, { data: { participationStatus: "ACTIVE" } });
+  expect(invalid.status(), await invalid.text()).toBe(409);
+  const stillWithdrawn = await (await ok(await request.get(`/api/scorecards/${wd.scorecardId}`))).json();
+  expect(stillWithdrawn).toMatchObject({ participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9 });
+  await ok(await request.put(`${f.roundPath}/corrections`, { data: {
+    participationCorrections: [{ scorecardId: wd.scorecardId, participationStatus: "ACTIVE" }],
+    playerCorrections: [{ playerId: wd.playerId, holes: complete[0] }], refreshHandicaps: false,
+  } }));
+  await expectPlayerScores(f, complete);
+  await expectTeamResults(page, f, [
+    { total: 126, placement: 1, holes: filled(7), points: 18 },
+    { total: 162, placement: 2, holes: filled(9), points: 0 },
+  ]);
+});
+
+test("4-Man Scramble short team: require and persist the extra-shot rotation exception", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(4), true);
+  const before = await f.readiness();
+  expect(before).toMatchObject({ teamsReady: false, groupsReady: true, readyForScoring: false });
+  const exceptionPath = `${f.roundPath}/team-exceptions`;
+  const data = { roundTeamId: f.teams[1].roundTeamId, exceptionType: "EXTRA_SHOT_ROTATION", active: true };
+  const exception = await (await ok(await request.post(exceptionPath, { data }))).json();
+  expect(exception).toMatchObject(data);
+  expect(exception.rotationPattern).toBeTruthy();
+  const read = await (await ok(await request.get(exceptionPath))).json();
+  expect(read.exceptions).toHaveLength(1);
+  expect(read.exceptions[0]).toMatchObject({ id: exception.id, ...data });
+  expect(await f.readiness()).toMatchObject({ teamsReady: true, groupsReady: true, readyForScoring: true });
+  await ok(await request.delete(`${exceptionPath}/${exception.id}`));
+  expect(await f.readiness()).toMatchObject({ teamsReady: false, readyForScoring: false });
+  await ok(await request.post(exceptionPath, { data }));
+  expect(await f.readiness()).toMatchObject({ teamsReady: true, readyForScoring: true });
+  await saveScramble(f, "TOTAL", [70, 69]);
+  await finalize(f);
+  await expectTeamResults(page, f, [scrambleResult(70, 2), scrambleResult(69, 1)]);
+});
