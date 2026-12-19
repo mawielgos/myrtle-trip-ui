@@ -76,6 +76,11 @@ export function useRoundGroupsPageData({
   }, [hydrate, roundId]);
 
   useEffect(() => {
+    // StrictMode may start a second initial load before the first resolves.
+    // Only the current effect may hydrate the editor or reset its dirty state.
+    // Otherwise a late response can undo group assignments made by the user.
+    let active = true;
+
     async function loadPage(): Promise<void> {
       if (!roundId) {
         setError("Missing round id.");
@@ -87,15 +92,24 @@ export function useRoundGroupsPageData({
         setLoading(true);
         setError(null);
         const response = await getRoundSetupStatus(Number(roundId));
-        hydrate(response);
+        if (active) {
+          hydrate(response);
+        }
       } catch (err) {
-        setError(getBackendErrorMessage(err, "Failed to load round groups."));
+        if (active) {
+          setError(getBackendErrorMessage(err, "Failed to load round groups."));
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     void loadPage();
+    return () => {
+      active = false;
+    };
   }, [hydrate, roundId]);
 
   return {
