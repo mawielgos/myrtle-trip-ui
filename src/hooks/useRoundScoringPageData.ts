@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getRoundReadiness,
   getRoundScorecards,
@@ -77,8 +77,15 @@ export function useRoundScoringPageData(numericRoundId: number) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [focusRequestId, setFocusRequestId] = useState(0);
+  const loadVersionRef = useRef(0);
 
   const loadPage = useCallback(async (id: number): Promise<void> => {
+    // StrictMode can start overlapping initial loads. A later response from
+    // an obsolete request must never erase scores entered in the current editor.
+    // Also protect explicit reloads from a previous request finishing late.
+    const version = ++loadVersionRef.current;
+    const isCurrent = () => loadVersionRef.current === version;
+
     try {
       setLoading(true);
       setError(null);
@@ -89,23 +96,22 @@ export function useRoundScoringPageData(numericRoundId: number) {
         getRoundReadiness(id),
         getRoundSetupStatus(id),
       ]);
+      if (!isCurrent()) return;
 
       const setup = setupStatus as RoundSetupStatusResponse;
       const nextDefaultRoundTeeId =
         setup.teamAssignment?.defaultRoundTeeId ?? null;
       const nextTeeOptions = setup.teamAssignment?.teeOptions ?? [];
-
-      setDefaultRoundTeeId(nextDefaultRoundTeeId);
-      setTeeOptions(nextTeeOptions);
-      setStatus(roundStatus);
-      setEventRoundNumber(await loadEventRoundNumber(roundStatus));
-      setReadiness(roundReadiness);
+      const nextEventRoundNumber = await loadEventRoundNumber(roundStatus);
+      if (!isCurrent()) return;
 
       if (roundHasScrambleEvent(roundReadiness, roundStatus.format)) {
         const [scrambleScores, roundScorecards] = await Promise.all([
           getRoundScrambleScores(id),
           getRoundScorecards(id),
         ]);
+        if (!isCurrent()) return;
+
         const loadedScrambleRows = buildScrambleRows(
           scrambleScores.teams,
           roundStatus,
@@ -123,35 +129,49 @@ export function useRoundScoringPageData(numericRoundId: number) {
         setInitialRowsSnapshot(
           buildScrambleSnapshot(loadedMode, loadedScrambleRows),
         );
-        setFocusRequestId((current) => current + 1);
-        return;
+      } else {
+        const roundScorecards = await getRoundScorecards(id);
+        if (!isCurrent()) return;
+
+        const details = await Promise.all(
+          roundScorecards.map((scorecard) =>
+            getScorecardDetail(scorecard.scorecardId),
+          ),
+        );
+        if (!isCurrent()) return;
+
+        const loadedRows = buildRows(
+          roundScorecards,
+          details,
+          roundStatus,
+          nextDefaultRoundTeeId,
+        );
+
+        setRows(loadedRows);
+        setScrambleRows([]);
+        setInitialRowsSnapshot(buildPlayerRowsSnapshot(loadedRows));
       }
 
-      const roundScorecards = await getRoundScorecards(id);
-      const details = await Promise.all(
-        roundScorecards.map((scorecard) =>
-          getScorecardDetail(scorecard.scorecardId),
-        ),
-      );
-      const loadedRows = buildRows(
-        roundScorecards,
-        details,
-        roundStatus,
-        nextDefaultRoundTeeId,
-      );
-
-      setRows(loadedRows);
-      setScrambleRows([]);
-      setInitialRowsSnapshot(buildPlayerRowsSnapshot(loadedRows));
+      // Publish the entire current snapshot together, only after its final
+      // asynchronous read has completed.
+      setDefaultRoundTeeId(nextDefaultRoundTeeId);
+      setTeeOptions(nextTeeOptions);
+      setStatus(roundStatus);
+      setEventRoundNumber(nextEventRoundNumber);
+      setReadiness(roundReadiness);
       setFocusRequestId((current) => current + 1);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load round scoring page.",
-      );
+      if (isCurrent()) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load round scoring page.",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -163,6 +183,10 @@ export function useRoundScoringPageData(numericRoundId: number) {
     }
 
     void loadPage(numericRoundId);
+    return () => {
+      // Invalidate any requests pending when this editor is replaced/unmounted.
+      loadVersionRef.current += 1;
+    };
   }, [loadPage, numericRoundId]);
 
   return {
