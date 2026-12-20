@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
-import { moveGroupToAdjacentSlot, placeGroupPlayer } from "./roundGroupBuilderLogic";
+import { deriveTeeTimeGeneratorSettings, moveGroupToAdjacentSlot, placeGroupPlayer } from "./roundGroupBuilderLogic";
 import type { UiGroup, UiPlayer } from "./roundGroupsLogic";
 
 const golfer = (id: number, overrides: Partial<UiPlayer> = {}): UiPlayer => ({
@@ -77,5 +77,38 @@ describe("Group Builder golfer and tee-slot moves", () => {
     }
     assert.equal(moveGroupToAdjacentSlot(original, 1, "earlier"), original);
     assert.equal(moveGroupToAdjacentSlot(original, 2, "later"), original);
+  });
+});
+
+
+describe("Saved tee-time generator settings", () => {
+  it("defaults an empty schedule to 08:00 and ten minutes", () => {
+    assert.deepEqual(deriveTeeTimeGeneratorSettings([]), { start: "08:00", intervalMinutes: "10", groupsStartingOnTen: "0" });
+  });
+
+  it("recovers the start and interval in group order without modifying the saved slots", () => {
+    const slots = [
+      { ...group(2, []), teeTime: "11:12:00", startingHole: 1 },
+      { ...group(1, []), teeTime: "11:00:00", startingHole: 1 },
+      { ...group(3, []), teeTime: "11:24:00", startingHole: 1 },
+    ];
+    const original = JSON.stringify(slots);
+    assert.deepEqual(deriveTeeTimeGeneratorSettings(slots), { start: "11:00", intervalMinutes: "12", groupsStartingOnTen: "0" });
+    assert.equal(JSON.stringify(slots), original);
+  });
+
+  it("uses same-hole differences for split tees and counts the tenth-tee slots", () => {
+    const slots = [
+      { ...group(1, []), teeTime: "09:00", startingHole: 1 },
+      { ...group(2, []), teeTime: "09:08", startingHole: 1 },
+      { ...group(3, []), teeTime: "09:00", startingHole: 10 },
+      { ...group(4, []), teeTime: "09:08", startingHole: 10 },
+    ];
+    assert.deepEqual(deriveTeeTimeGeneratorSettings(slots), { start: "09:00", intervalMinutes: "8", groupsStartingOnTen: "2" });
+  });
+
+  it("falls back to ten minutes for a single usable time or an unreliable interval", () => {
+    const slots = [{ ...group(1, []), teeTime: "bad", startingHole: 1 }, { ...group(2, []), teeTime: "13:25", startingHole: 10 }];
+    assert.deepEqual(deriveTeeTimeGeneratorSettings(slots), { start: "13:25", intervalMinutes: "10", groupsStartingOnTen: "1" });
   });
 });

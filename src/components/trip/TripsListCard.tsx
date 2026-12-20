@@ -6,11 +6,13 @@ import {
   sectionStyle,
 } from "../../styles/uiStyles";
 import type { TripDetail, TripListItem, TripReadiness } from "../../types/trip";
+import "./TripsListCard.css";
 
 interface TripsListCardProps {
   trip: TripListItem;
   detail?: TripDetail | null;
   onOpenTrip: (tripId: number) => void;
+  onOpenRound: (roundId: number) => void;
   onEditTrip: (tripId: number) => void;
   onDeleteTrip: (trip: TripListItem) => void;
   onArchiveTrip: (trip: TripListItem) => void;
@@ -209,7 +211,7 @@ function getCurrentRoundCourse(detail: TripDetail | null | undefined): string {
   return detail.currentRound.courseName || "No course selected";
 }
 
-function readinessRow(label: string, ready: boolean | undefined): CSSProperties {
+function readinessRow(ready: boolean | undefined): CSSProperties {
   return {
     display: "flex",
     alignItems: "center",
@@ -236,22 +238,6 @@ const cardStyle: CSSProperties = {
   marginBottom: 0,
 };
 
-const statTileStyle: CSSProperties = {
-  border: "1px solid #e6e8eb",
-  borderRadius: "8px",
-  padding: "9px 10px",
-  background: "#fafafa",
-  minWidth: 0,
-};
-
-const panelStyle: CSSProperties = {
-  border: "1px solid #e6e8eb",
-  borderRadius: "8px",
-  padding: "10px 12px",
-  background: "#fafafa",
-  minHeight: "84px",
-};
-
 const secondaryActionStyle: CSSProperties = {
   ...buttonStyle,
   minWidth: "76px",
@@ -264,24 +250,18 @@ const deleteActionStyle: CSSProperties = {
 
 function ReadinessBlock({ readiness }: { readiness: TripReadiness | null | undefined }) {
   return (
-    <div style={panelStyle}>
-      <div style={{ fontSize: "12px", fontWeight: 700, color: "#666", marginBottom: "8px" }}>
-        READINESS
-      </div>
-
-      <div style={{ display: "grid", gap: "6px" }}>
-        <div style={readinessRow("Roster", readiness?.rosterReady)}>
-          <span>{readiness?.rosterReady ? "✓" : "○"}</span>
-          <span>Roster</span>
-        </div>
-        <div style={readinessRow("Planned Rounds", readiness?.plannedRoundsReady)}>
-          <span>{readiness?.plannedRoundsReady ? "✓" : "○"}</span>
-          <span>Planned Rounds</span>
-        </div>
-        <div style={readinessRow("GHIN Fixes", readiness?.ghinFixesReady)}>
-          <span>{readiness?.ghinFixesReady ? "✓" : "○"}</span>
-          <span>GHIN Fixes</span>
-        </div>
+    <div className="gem-event-readiness">
+      <div className="gem-event-label">Readiness</div>
+      <div className="gem-event-checks">
+        {([
+          ["Roster", readiness?.rosterReady],
+          ["Planned Rounds", readiness?.plannedRoundsReady],
+          ["GHIN Fixes", readiness?.ghinFixesReady],
+        ] as const).map(([label, ready]) => (
+          <span key={label} style={readinessRow(ready)}>
+            <span aria-label={ready ? "Ready" : readiness ? "Not ready" : "Unknown"}>{ready ? "✓" : "○"}</span>{label}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -291,6 +271,7 @@ export default function TripsListCard({
   trip,
   detail,
   onOpenTrip,
+  onOpenRound,
   onEditTrip,
   onDeleteTrip,
   onArchiveTrip,
@@ -305,40 +286,21 @@ export default function TripsListCard({
 
   return (
     <div style={cardStyle}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: "12px",
-          flexWrap: "wrap",
-          marginBottom: "12px",
-        }}
-      >
-        <div style={{ minWidth: 0, flex: "1 1 420px" }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              flexWrap: "wrap",
-              marginBottom: "5px",
-            }}
-          >
-            <div style={{ fontSize: "20px", fontWeight: 700, lineHeight: 1.15 }}>{trip.tripName}</div>
+      <div className="gem-event-heading">
+        <div className="gem-event-identity">
+          <div className="gem-event-title">
+            <h2>{trip.tripName}</h2>
             <span style={getStatusBadgeStyle(effectiveStatus)}>{formatStatusLabel(effectiveStatus)}</span>
             {archived ? <span style={getArchivedBadgeStyle()}>Archived</span> : null}
           </div>
-
-          <div style={{ fontSize: "13px", color: "#666", marginBottom: "6px" }}>
-            {formatTripDateRange(trip.startDate, trip.endDate)}
-            {trip.tripYear ? ` • ${trip.tripYear}` : ""}
+          <div className="gem-event-date">{formatTripDateRange(trip.startDate, trip.endDate)}
+            {!trip.startDate && !trip.endDate && trip.tripYear ? ` • ${trip.tripYear}` : ""}
           </div>
-
-          <div style={{ fontSize: "14px", fontWeight: 700, color: highlight.color }}>{highlight.label}</div>
+          {(!detail || (effectiveStatus !== "IN_PROGRESS" && effectiveStatus !== "COMPLETE")) && (
+            <div className="gem-event-highlight" style={{ color: highlight.color }}>{highlight.label}</div>
+          )}
         </div>
-
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <div className="gem-event-actions">
           <button type="button" style={primaryButtonStyle} onClick={() => onOpenTrip(trip.tripId)}>
             Open Event
           </button>
@@ -382,55 +344,28 @@ export default function TripsListCard({
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-          gap: "8px",
-          marginBottom: "10px",
-        }}
-      >
-        <div style={statTileStyle}>
-          <div style={{ fontSize: "11px", fontWeight: 700, color: "#666", marginBottom: "4px" }}>PLAYERS</div>
-          <div style={{ fontSize: "16px", fontWeight: 700 }}>{trip.playerCount ?? 0}</div>
-        </div>
-        <div style={statTileStyle}>
-          <div style={{ fontSize: "11px", fontWeight: 700, color: "#666", marginBottom: "4px" }}>ROUNDS</div>
-          <div style={{ fontSize: "16px", fontWeight: 700 }}>{trip.roundCount ?? 0}</div>
-        </div>
-        <div style={statTileStyle}>
-          <div style={{ fontSize: "11px", fontWeight: 700, color: "#666", marginBottom: "4px" }}>ENTRY FEE</div>
-          <div style={{ fontSize: "16px", fontWeight: 700 }}>{formatCurrency(detail?.entryFee)}</div>
-        </div>
-        <div style={statTileStyle}>
-          <div style={{ fontSize: "11px", fontWeight: 700, color: "#666", marginBottom: "4px" }}>GHIN FIXES</div>
-          <div style={{ fontSize: "16px", fontWeight: 700 }}>{detail?.unresolvedGhinFixCount ?? 0}</div>
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1.35fr) minmax(240px, 0.9fr)",
-          gap: "8px",
-          alignItems: "stretch",
-        }}
-      >
-        <div style={panelStyle}>
-          <div style={{ fontSize: "12px", fontWeight: 700, color: "#666", marginBottom: "8px" }}>
-            CURRENT ROUND
+      <div className="gem-event-details">
+        <dl className="gem-event-metrics">
+          {[
+            ["Players", trip.playerCount ?? 0],
+            ["Rounds", trip.roundCount ?? 0],
+            ["Entry Fee", formatCurrency(detail?.entryFee)],
+            ["GHIN Fixes", detail?.unresolvedGhinFixCount ?? 0],
+          ].map(([label, value]) => (
+            <div key={label}><dt className="gem-event-label">{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+        <div className="gem-event-current">
+          <div>
+            <div className="gem-event-label">Current Round</div>
+            <strong>{getCurrentRoundLabel(detail)}</strong>
+            <div className="gem-event-date">{getCurrentRoundSubLabel(detail)}</div>
+            {getCurrentRoundCourse(detail) && <div className="gem-event-date">{getCurrentRoundCourse(detail)}</div>}
           </div>
-          <div style={{ fontSize: "17px", fontWeight: 700, lineHeight: 1.2, marginBottom: "4px" }}>
-            {getCurrentRoundLabel(detail)}
-          </div>
-          <div style={{ fontSize: "14px", lineHeight: 1.25, marginBottom: "2px" }}>
-            {getCurrentRoundSubLabel(detail)}
-          </div>
-          {getCurrentRoundCourse(detail) ? (
-            <div style={{ fontSize: "13px", color: "#666", lineHeight: 1.2 }}>{getCurrentRoundCourse(detail)}</div>
-          ) : null}
+          {!archived && effectiveStatus === "IN_PROGRESS" && detail?.currentRound && !detail.currentRound.finalized && (
+            <button type="button" style={buttonStyle} onClick={() => onOpenRound(detail.currentRound!.roundId)}>Open Round</button>
+          )}
         </div>
-
         <ReadinessBlock readiness={detail?.readiness} />
       </div>
     </div>

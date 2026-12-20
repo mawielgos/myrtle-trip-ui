@@ -13,7 +13,7 @@
 .gem-app-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 194px minmax(0, 1fr);
   align-items: start;
   background: var(--gem-background);
 }
@@ -24,14 +24,14 @@
   box-sizing: border-box;
   background: linear-gradient(180deg, var(--gem-navy-deep), var(--gem-navy));
   color: white;
-  padding: 23px 14px;
+  padding: 19px 12px;
   overflow-y: auto;
 }
 .gem-brand {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 0 4px 22px;
+  padding: 0 2px 16px;
   border-bottom: 1px solid rgba(255,255,255,.15);
 }
 .gem-brand-mark {
@@ -48,7 +48,7 @@
 }
 .gem-brand strong { font-size: 16px; line-height: 1.3; }
 .gem-brand strong span { display: block; }
-.gem-nav { display: grid; gap: 6px; margin-top: 20px; }
+.gem-nav { display: grid; gap: 5px; margin-top: 8px; }
 .gem-nav-link {
   text-decoration: none;
   color: #cbd7df;
@@ -77,3 +77,28 @@
   .gem-sidebar { display: none !important; }
   .gem-main { padding: 0; margin: 0; width: 100%; }
 }
+
+.gem-sidebar-toggle {
+  color: #d3dfe7; border: 1px solid rgba(255,255,255,.24);
+  background: transparent; border-radius: 6px; display: flex;
+  align-items: center; justify-content: center; gap: 7px;
+  padding: 5px 8px; margin: 12px 0 0 auto; font: inherit;
+  font-size: 12px; font-weight: 650; min-height: 30px; cursor: pointer;
+}
+.gem-sidebar-toggle:hover { background: rgba(255,255,255,.1); }
+.gem-sidebar-toggle:focus-visible { outline: 2px solid #e3c77e; outline-offset: 2px; }
+.gem-sidebar-toggle > span:first-child { font-size: 19px; line-height: 1; }
+.gem-nav-short { display: none; }
+@media (min-width: 901px) {
+  .gem-app-shell.gem-sidebar-collapsed { grid-template-columns: 76px minmax(0,1fr); }
+  .gem-sidebar-collapsed .gem-sidebar { padding: 19px 7px; }
+  .gem-sidebar-collapsed .gem-brand { justify-content: center; padding: 0 0 16px; }
+  .gem-sidebar-collapsed .gem-brand strong, .gem-sidebar-collapsed .gem-nav-full, .gem-sidebar-collapsed .gem-sidebar-toggle-text { display: none; }
+  .gem-sidebar-collapsed .gem-nav-short { display: inline; }
+  .gem-sidebar-collapsed .gem-sidebar-toggle { margin: 12px auto 0; width: 43px; }
+  .gem-sidebar-collapsed .gem-nav-link { text-align: center; padding: 11px 3px; font-size: 12px; }
+}
+@media (max-width: 900px) {
+  .gem-sidebar-toggle { display: none; }
+}
+@media print { .gem-sidebar-toggle { display: none !important; } }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { deriveTeeTimeGeneratorSettings } from "./roundGroupBuilderLogic";
 import { getRoundSetupStatus } from "../api/roundSetupApi";
 import type {
   RoundPlayerStatusResponse,
@@ -41,6 +42,7 @@ export function useRoundGroupsPageData({
   const [teeOptions, setTeeOptions] = useState<RoundTeeOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [hydrationRevision, setHydrationRevision] = useState(0);
+  const [savedTeeTimeSettings, setSavedTeeTimeSettings] = useState(() => deriveTeeTimeGeneratorSettings([]));
   const [error, setError] = useState<string | null>(null);
   const hydrate = useCallback((response: RoundSetupStatusResponse) => {
     const roundPlayers = response.round.players ?? [];
@@ -50,9 +52,9 @@ export function useRoundGroupsPageData({
 
     setRoundStatus(response.round);
     setReadiness(response.readiness ?? null);
-    setGroups(
-      normalizeGroups(response.groups, roundPlayers, nextDefaultRoundTeeId),
-    );
+    const savedGroups = normalizeGroups(response.groups, roundPlayers, nextDefaultRoundTeeId);
+    setGroups(savedGroups);
+    setSavedTeeTimeSettings(deriveTeeTimeGeneratorSettings(savedGroups));
     setAllRoundPlayers(roundPlayers);
     setRoundFormat(response.round.format ?? null);
     setDefaultRoundTeeId(nextDefaultRoundTeeId);
@@ -129,6 +131,7 @@ export function useRoundGroupsPageData({
     teeOptions,
     loading,
     hydrationRevision,
+    savedTeeTimeSettings,
     error,
     setError,
     reloadPageState,

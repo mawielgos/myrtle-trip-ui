@@ -121,5 +121,9 @@ test("course master hole updates are atomic and active course and tee catalog fi
   await page.reload();
   await search.fill(token);
   await expect(page.getByText(revisedName, { exact: true })).toBeVisible();
-  await expect(page.locator("strong").filter({ hasText: /^Revised E2E Location$/ })).toBeVisible();
+  const courseRow = page.getByRole("table", { name: "Courses", exact: true }).getByRole("row").filter({
+    has: page.getByRole("cell", { name: revisedName, exact: true }),
+  });
+  await expect(courseRow).toHaveCount(1);
+  await expect(courseRow.getByRole("cell", { name: "Revised E2E Location", exact: true })).toBeVisible();
 });

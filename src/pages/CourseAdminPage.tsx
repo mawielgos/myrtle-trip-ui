@@ -46,8 +46,8 @@ export default function CourseAdminPage() {
       {error ? <div style={errorBoxStyle}>{error}</div> : null}
       {!loading && !error && statusMessage ? <div style={successBoxStyle}>{statusMessage}</div> : null}
 
-      {!loading && !error ? (
-        <CourseAdminList
+      <CourseAdminList
+          hidden={loading || Boolean(error)}
           visibleCourses={visibleCourses}
           searchText={searchText}
           onlyActiveCourses={onlyActiveCourses}
@@ -55,7 +55,6 @@ export default function CourseAdminPage() {
           navigateToEditCourse={navigateToEditCourse}
           navigateToAddTee={navigateToAddTee}
         />
-      ) : null}
     </div>
   );
 }

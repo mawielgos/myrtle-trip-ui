@@ -322,6 +322,10 @@ test("4-Man One-Two-Three: drag golfers between groups and persist competition t
   await page.reload();
   await expect(firstGroup.getByTestId(`group-player-${ids[7]}`)).toBeVisible();
   await expect(secondGroup.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+  await expect(page.getByLabel("First tee time", { exact: true })).toHaveValue("11:00");
+  await expect(page.getByLabel("Interval (min)", { exact: true })).toHaveValue("10");
+  await expect(page.getByLabel("Groups off #10", { exact: true })).toHaveValue("0");
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Tee Sheet", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Tee Sheet" })).toBeVisible();

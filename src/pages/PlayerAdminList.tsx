@@ -1,21 +1,9 @@
-import type { RefObject, CSSProperties } from "react";
+import type { RefObject } from "react";
 import type { PlayerListItem } from "../types/player";
-import { buttonStyle, dangerButtonStyle, sectionStyle } from "../styles/uiStyles";
+import { buttonStyle, dangerButtonStyle } from "../styles/uiStyles";
 import { buildSubLabel, formatGender, formatValue } from "./playerAdminLogic";
-
-function buildStatusBadgeStyle(active: boolean): CSSProperties {
-  return {
-    display: "inline-flex",
-    alignItems: "center",
-    padding: "3px 9px",
-    borderRadius: "999px",
-    fontSize: "12px",
-    fontWeight: 700,
-    background: active ? "#edf8f0" : "#f7f7f7",
-    color: active ? "#1f6b2a" : "#666",
-    border: active ? "1px solid #b7d7c0" : "1px solid #d5d9de",
-  };
-}
+import { buildStatusBadgeStyle } from "./courseAdminLogic";
+import MasterDataTable, { type MasterColumn } from "../components/common/MasterDataTable";
 
 type Props = {
   players: PlayerListItem[];
@@ -28,116 +16,24 @@ type Props = {
   onToggleActive: (player: PlayerListItem) => void;
 };
 
-export default function PlayerAdminList({ players: visiblePlayers, loading, error, searchText, onlyActivePlayers,
-  scrollRef: playerListScrollRef, onEdit, onToggleActive }: Props) {
-  return (
-    <>
-      {!loading && !error ? (
-        <div
-          ref={playerListScrollRef}
-          style={{
-            display: "grid",
-            gap: "12px",
-            maxHeight: "calc(100vh - 280px)",
-            overflowY: "auto",
-            paddingRight: "4px",
-          }}
-        >
-          {visiblePlayers.length === 0 ? (
-            <div style={sectionStyle}>
-              {searchText.trim().length > 0
-                ? "No players match the current search."
-                : onlyActivePlayers
-                  ? "No active players found."
-                  : "No players found."}
-            </div>
-          ) : (
-            visiblePlayers.map((player) => {
-              const subLabel = buildSubLabel(player);
-
-              return (
-                <div
-                  key={player.playerId}
-                  style={{
-                    ...sectionStyle,
-                    marginBottom: 0,
-                    padding: "12px 14px",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "flex-start",
-                      gap: "12px",
-                      flexWrap: "wrap",
-                      marginBottom: "8px",
-                    }}
-                  >
-                    <div style={{ minWidth: 0, flex: "1 1 420px" }}>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          flexWrap: "wrap",
-                          marginBottom: "4px",
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, fontSize: "15px" }}>{player.displayName}</div>
-                        <span style={buildStatusBadgeStyle(player.active)}>{player.active ? "Active" : "Inactive"}</span>
-                      </div>
-
-                      <div style={{ fontSize: "13px", color: "#666" }}>
-                        {subLabel.length > 0 ? subLabel : "Player"}
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                      <button
-                        style={buttonStyle}
-                        onClick={() => onEdit(player.playerId)}
-                      >
-                        Edit
-                      </button>
-                      <button style={player.active ? dangerButtonStyle : buttonStyle} onClick={() => onToggleActive(player)}>
-                        {player.active ? "Deactivate" : "Activate"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-                      gap: "8px 14px",
-                      fontSize: "13px",
-                      color: "#444",
-                    }}
-                  >
-                    <div>
-                      Player ID: <strong>{player.playerId}</strong>
-                    </div>
-                    <div>
-                      GHIN: <strong>{formatValue(player.ghinNumber)}</strong>
-                    </div>
-                    <div>
-                      Gender: <strong>{formatGender(player.gender)}</strong>
-                    </div>
-                    <div>
-                      Email: <strong>{formatValue(player.email)}</strong>
-                    </div>
-                    <div>
-                      Cell: <strong>{formatValue(player.cell)}</strong>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      ) : null}
-
-    </>
-  );
+export default function PlayerAdminList({ players, loading, error, searchText, onlyActivePlayers,
+  scrollRef, onEdit, onToggleActive }: Props) {
+  const columns: MasterColumn<PlayerListItem>[] = [
+    { key: "name", label: "Player", className: "gem-master-name", value: player => player.displayName, render: player => <>
+      <strong>{player.displayName}</strong>{buildSubLabel(player) && <small className="gem-master-sub">{buildSubLabel(player)}</small>}
+    </> },
+    { key: "ghin", label: "GHIN", className: "gem-master-number", value: player => player.ghinNumber, render: player => formatValue(player.ghinNumber) },
+    { key: "gender", label: "Gender", value: player => formatGender(player.gender), render: player => formatGender(player.gender) },
+    { key: "email", label: "Email", className: "gem-master-contact", value: player => player.email, render: player => formatValue(player.email) },
+    { key: "cell", label: "Cell", value: player => player.cell, render: player => formatValue(player.cell) },
+    { key: "id", label: "ID", className: "gem-master-number", value: player => player.playerId, render: player => player.playerId },
+    { key: "status", label: "Status", value: player => player.active ? "Active" : "Inactive", render: player => <span style={buildStatusBadgeStyle(player.active)}>{player.active ? "Active" : "Inactive"}</span> },
+    { key: "actions", label: "Actions", className: "gem-actions-column", render: player => <div className="gem-master-actions">
+      <button type="button" style={buttonStyle} onClick={() => onEdit(player.playerId)}>Edit</button>
+      <button type="button" style={player.active ? dangerButtonStyle : buttonStyle} onClick={() => onToggleActive(player)}>{player.active ? "Deactivate" : "Activate"}</button>
+    </div> },
+  ];
+  const emptyMessage = searchText.trim() ? "No players match the current search." : onlyActivePlayers ? "No active players found." : "No players found.";
+  return <MasterDataTable rows={players} columns={columns} rowKey={player => player.playerId} label="Players"
+    defaultSort="name" scrollRef={scrollRef} hidden={loading || Boolean(error)} emptyMessage={emptyMessage} />;
 }

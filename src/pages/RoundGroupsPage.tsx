@@ -44,6 +44,7 @@ export default function RoundGroupsPage() {
     teeOptions,
     loading,
     hydrationRevision,
+    savedTeeTimeSettings,
     error,
     setError,
     reloadPageState,
@@ -60,6 +61,7 @@ export default function RoundGroupsPage() {
   const teamsStepRequired = isTwoManRound(readiness, roundFormat);
   const interactions = useRoundGroupsInteractions({
     hydrationRevision,
+    savedTeeTimeSettings,
     groups,
     setGroups,
     allRoundPlayers,

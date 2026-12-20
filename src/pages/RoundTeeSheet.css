@@ -1,0 +1,24 @@
+.tee-sheet-title { font-size: 18px; margin: 0 0 9px; color: #183247; }
+.tee-sheet-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,156px),1fr)); gap: 12px; margin: 0; }
+.tee-sheet-facts > div { border-left: 2px solid #dce6ec; padding-left: 10px; min-width: 0; }
+.tee-sheet-facts dt { font-size: 12px; font-weight: 600; color: #526775; margin-bottom: 4px; }
+.tee-sheet-facts dd { font-size: 14px; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.tee-sheet-start-type { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 10px; border: 1px solid #c8d9e7; background: #eef5fa; color: #254d6d; border-radius: 7px; margin-bottom: 10px; }
+.tee-sheet-start-label { font-weight: 700; font-size: 13px; }
+.tee-sheet-start-description { font-size: 12px; }
+.tee-sheet-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,246px),1fr)); gap: 10px; align-items: start; }
+.tee-sheet-card { border: 1px solid #d5dfe6; border-radius: 8px; background: #fff; overflow: hidden; min-width: 0; }
+.tee-sheet-card-heading { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; justify-content: space-between; background: #e7f0f5; color: #18394f; padding: 9px 10px; border-bottom: 1px solid #d5e1e9; font-size: 14px; }
+.tee-sheet-card-heading strong:last-child { font-size: 12px; }
+.tee-sheet-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tee-sheet-table th, .tee-sheet-table td { text-align: left; border-bottom: 1px solid #e8edf0; padding: 7px 6px; overflow-wrap: anywhere; }
+.tee-sheet-table th { color: #516779; font-size: 11px; background: #f8fafb; }
+.tee-sheet-table th:nth-child(n+3), .tee-sheet-table td:nth-child(n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tee-sheet-table tbody tr:last-child td { border-bottom: 0; }
+.tee-sheet-table tbody tr:nth-child(even) { background: #f8fafb; }
+@media print {
+  .tee-sheet-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tee-sheet-card { break-inside: avoid; page-break-inside: avoid; overflow: visible; }
+  .tee-sheet-card-heading, .tee-sheet-start-type { color: #111; background: #fff; }
+  .tee-sheet-table th, .tee-sheet-table td { font-size: 10pt; }
+}

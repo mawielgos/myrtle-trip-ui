@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { moveGroupToAdjacentSlot, placeGroupPlayer } from "./roundGroupBuilderLogic";
+import { moveGroupToAdjacentSlot, placeGroupPlayer, type TeeTimeGeneratorSettings } from "./roundGroupBuilderLogic";
 import type {
   RoundPlayerStatusResponse,
   RoundTeeOption,
@@ -20,6 +20,7 @@ import {
 
 type UseRoundGroupsInteractionsArgs = {
   hydrationRevision: number;
+  savedTeeTimeSettings: TeeTimeGeneratorSettings;
   groups: UiGroup[];
   setGroups: Dispatch<SetStateAction<UiGroup[]>>;
   allRoundPlayers: RoundPlayerStatusResponse[];
@@ -35,6 +36,7 @@ type UseRoundGroupsInteractionsArgs = {
 
 export function useRoundGroupsInteractions({
   hydrationRevision,
+  savedTeeTimeSettings,
   groups,
   setGroups,
   allRoundPlayers,
@@ -59,7 +61,10 @@ export function useRoundGroupsInteractions({
     }
     setDirty(false);
     setSuccessMessage(null);
-  }, [hydrationRevision]);
+    setTeeTimeStart(savedTeeTimeSettings.start);
+    setTeeTimeIntervalMinutes(savedTeeTimeSettings.intervalMinutes);
+    setGroupsStartingOnTen(savedTeeTimeSettings.groupsStartingOnTen);
+  }, [hydrationRevision, savedTeeTimeSettings]);
 
   const unassignedPlayers = useMemo(
     () => buildUnassignedPlayers(allRoundPlayers, groups, defaultRoundTeeId),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import PlayerAdminPage from "./PlayerAdminPage";
 import type { PlayerListItem } from "../types/player";
@@ -86,6 +86,19 @@ describe("Player administration page characterization (before controller extract
     expect(screen.getByText("2 showing • 2 total • 1 active")).toBeInTheDocument();
     expect(screen.getByText("Inactive")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Activate" })).toBeInTheDocument();
+  });
+
+  it("reverses the Player sort while retaining the search and active filters", async () => {
+    await loaded();
+    fireEvent.click(activeOnly());
+    const heading = screen.getByRole("columnheader", { name: "Player", exact: true });
+    fireEvent.click(within(heading).getByRole("button", { name: "Player", exact: true }));
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Bob Jones");
+    fireEvent.change(searchInput(), { target: { value: "Alice" } });
+    expect(screen.queryByText("Bob Jones")).not.toBeInTheDocument();
+    fireEvent.change(searchInput(), { target: { value: "" } });
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Bob Jones");
   });
 
   it("searches across player identity and contact fields case-insensitively", async () => {

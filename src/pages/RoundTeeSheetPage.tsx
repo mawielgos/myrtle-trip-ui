@@ -13,6 +13,7 @@ import {
 } from "./roundTeeSheetLogic";
 import { useRoundTeeSheetController } from "./useRoundTeeSheetController";
 import RoundTeeSheetGroups from "./RoundTeeSheetGroups";
+import "./RoundTeeSheet.css";
 
 const printStyles = `
 @media print {
@@ -84,18 +85,14 @@ export default function RoundTeeSheetPage() {
         }
       />
 
-      <section style={sectionStyle}>
-        <h2 className="tee-sheet-title" style={{ marginTop: 0 }}>Round Information</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "180px 1fr", gap: "8px 14px" }}>
-          <strong>Course</strong>
-          <span>{round.courseName}</span>
-          <strong>Date</strong>
-          <span>{formatRoundDate(round.roundDate)}</span>
-          <strong>Format</strong>
-          <span>{formatGameDescription(round.format)}</span>
-          <strong>Default Tee</strong>
-          <span>{round.teeName}</span>
-        </div>
+      <section style={{ ...sectionStyle, padding: "10px 14px" }} className="tee-sheet-info">
+        <h2 className="tee-sheet-title">Round Information</h2>
+        <dl className="tee-sheet-facts">
+          <div><dt>Course</dt><dd>{round.courseName}</dd></div>
+          <div><dt>Date</dt><dd>{formatRoundDate(round.roundDate)}</dd></div>
+          <div><dt>Format</dt><dd>{formatGameDescription(round.format)}</dd></div>
+          <div><dt>Default Tee</dt><dd>{round.teeName}</dd></div>
+        </dl>
       </section>
 
       <RoundTeeSheetGroups

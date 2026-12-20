@@ -131,18 +131,19 @@ export default function RoundGroupsBody({
     const selectedId = player.roundTeeId ?? defaultRoundTeeId;
     if (readOnly) {
       const tee = teeOptions.find(item => item.roundTeeId === selectedId);
-      return <span className="gem-player-tee">{tee ? getTeeDisplayForPlayer(tee, player.gender) : getTeeLabel(teeOptions, selectedId)}</span>;
+      return <span className="gem-player-tee" title={tee ? getTeeDisplayForPlayer(tee, player.gender) : getTeeLabel(teeOptions, selectedId)}>{tee?.teeName ?? getTeeLabel(teeOptions, selectedId)}</span>;
     }
     const eligibleTees = getEligibleSortedTeesForPlayer(teeOptions, player.gender);
     if (eligibleTees.length === 0) {
       return <span className="gem-tee-warning">No eligible tee for {normalizeGender(player.gender) === "F" ? "female" : "male"} golfer</span>;
     }
     const value = eligibleTees.some(tee => tee.roundTeeId === selectedId) ? selectedId ?? "" : "";
+    const selectedTee = eligibleTees.find(tee => tee.roundTeeId === selectedId);
     return (
       <select
         className="gem-player-tee-select"
         aria-label={`Tee for ${player.playerName}`}
-        title={getTeeLabel(teeOptions, selectedId)}
+        title={selectedTee ? getTeeDisplayForPlayer(selectedTee, player.gender) : getTeeLabel(teeOptions, selectedId)}
         value={value}
         disabled={editingDisabled}
         onChange={event => {
@@ -150,7 +151,11 @@ export default function RoundGroupsBody({
         }}
       >
         {value === "" && <option value="" disabled>Select eligible tee</option>}
-        {eligibleTees.map(tee => <option key={tee.roundTeeId} value={tee.roundTeeId}>{getTeeDisplayForPlayer(tee, player.gender)}</option>)}
+        {eligibleTees.map(tee => {
+          const detail = getTeeDisplayForPlayer(tee, player.gender);
+          const duplicateName = eligibleTees.filter(candidate => candidate.teeName === tee.teeName).length > 1;
+          return <option key={tee.roundTeeId} value={tee.roundTeeId} title={detail}>{duplicateName ? detail : tee.teeName}</option>;
+        })}
       </select>
     );
   }
@@ -172,7 +177,7 @@ export default function RoundGroupsBody({
           }
         }}
       >
-        <option value="" disabled>Move to…</option>
+        <option value="" disabled>Move…</option>
         {source && <>
           <option value="up" disabled={index === 0}>Move up</option>
           <option value="down" disabled={index === groupLength - 1}>Move down</option>
@@ -193,6 +198,7 @@ export default function RoundGroupsBody({
       : group && rowTarget === groupLength && index === groupLength - 1 && groupLength === 4 ? " gem-insert-after" : "";
     return (
       <tr
+        role="row"
         key={player.playerId}
         data-testid={`group-player-${player.playerId}`}
         className={`gem-group-player${assignmentDisabled ? "" : " gem-draggable"}${draggedId === player.playerId ? " gem-dragging" : ""}${insertClass}`}
@@ -208,20 +214,20 @@ export default function RoundGroupsBody({
           drop(event, groupNumber, index + (event.clientY > bounds.top + bounds.height / 2 ? 1 : 0));
         }}
       >
-        <td>
+        <td role="cell">
           <div className="gem-player-identity">
             {!assignmentDisabled && <span className="gem-drag-handle" draggable={!assignmentDisabled} aria-hidden="true" title="Drag golfer">⋮⋮</span>}
             {group && <span className="gem-seat-number">{index + 1}</span>}
             <strong>{player.playerName}</strong>
             <span className="gem-player-index" title="Handicap Index">{formatIndex(player.tripIndex)}</span>
+          </div>
+          <div className={`gem-player-controls${!readOnly && !teamsStepRequired && groupNumber != null ? " gem-assigned-controls" : ""}`}>
+            {renderTeeSelector(player)}
+            {!readOnly && !teamsStepRequired && renderMoveSelect(player, group, index, groupLength)}
             {!readOnly && !teamsStepRequired && groupNumber != null && (
               <button type="button" className="gem-mini-action gem-hold-action" title="Move golfer to the hold area"
                 disabled={editingDisabled} onClick={() => removePlayerFromGroup(player.playerId, groupNumber)}>Hold</button>
             )}
-          </div>
-          <div className="gem-player-controls">
-            {renderTeeSelector(player)}
-            {!readOnly && !teamsStepRequired && renderMoveSelect(player, group, index, groupLength)}
           </div>
           {!readOnly && groupNumber == null && (
             <div className="gem-player-actions">
@@ -289,7 +295,7 @@ export default function RoundGroupsBody({
 
       <div className="gem-groups-workspace">
         <section
-          className={`gem-hold-panel${dropClass("hold")}`}
+          className={`gem-hold-panel${unassignedPlayers.length ? " gem-hold-populated" : " gem-hold-empty"}${dropClass("hold")}`}
           aria-labelledby="gem-unassigned-heading"
           onDragOver={event => hover(event, "hold")}
           onDragLeave={event => leave(event, "hold")}
@@ -299,14 +305,14 @@ export default function RoundGroupsBody({
             <h2 id="gem-unassigned-heading">Unassigned Players</h2>
             <span className="gem-count">{unassignedPlayers.length}</span>
           </header>
-          {!readOnly && <p className="gem-panel-hint">{teamsStepRequired ? "Assign players on the Teams page. Tee-sheet groups are built from the paired teams." : "Hold area: drag golfers here to free a spot in a group."}</p>}
+          {!readOnly && unassignedPlayers.length > 0 && <p className="gem-panel-hint">{teamsStepRequired ? "Assign players on the Teams page." : "Drag a golfer to a group when a spot is available."}</p>}
           <div className="gem-hold-list">
             {unassignedPlayers.length ? (
-              <table className="gem-player-table" aria-label="Unassigned golfers"><tbody>
+              <table role="table" className="gem-player-table gem-hold-table" aria-label="Unassigned golfers"><tbody role="rowgroup">
                 {unassignedPlayers.map(player => renderPlayerRow(player))}
               </tbody></table>
             ) : (
-              <div className="gem-empty-hold">{readOnly || teamsStepRequired ? "No unassigned players." : "Drop golfers here"}</div>
+              <div className="gem-empty-hold">{readOnly || teamsStepRequired ? "No unassigned players." : "Drop golfers here to hold"}</div>
             )}
           </div>
         </section>

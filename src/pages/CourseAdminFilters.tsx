@@ -13,12 +13,7 @@ export default function CourseAdminFilters({
   return (
 <div style={{ ...sectionStyle, padding: "12px", marginBottom: "14px" }}>
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(220px, 1fr) auto",
-            gap: "12px",
-            alignItems: "center",
-          }}
+          className="gem-master-filter-row"
         >
           <input
             style={inputStyle}

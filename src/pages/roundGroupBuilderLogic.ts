@@ -71,3 +71,37 @@ export function moveGroupToAdjacentSlot(
     return group;
   });
 }
+
+export type TeeTimeGeneratorSettings = {
+  start: string;
+  intervalMinutes: string;
+  groupsStartingOnTen: string;
+};
+
+/** Seed the generator from the saved slot schedule, without editing it. */
+export function deriveTeeTimeGeneratorSettings(groups: UiGroup[]): TeeTimeGeneratorSettings {
+  const ordered = [...groups].sort((a, b) => a.groupNumber - b.groupNumber);
+  const validTime = (value: string | null) => {
+    const match = value?.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
+    return match ? { text: `${match[1]}:${match[2]}`, minutes: Number(match[1]) * 60 + Number(match[2]) } : null;
+  };
+  const first = ordered.map(group => validTime(group.teeTime)).find(Boolean);
+  let interval = 10;
+  for (let index = 1; index < ordered.length; index++) {
+    const previous = ordered[index - 1], next = ordered[index];
+    if ((previous.startingHole ?? 1) !== (next.startingHole ?? 1)) continue;
+    const from = validTime(previous.teeTime), to = validTime(next.teeTime);
+    if (from && to) {
+      const difference = (to.minutes - from.minutes + 1440) % 1440;
+      if (difference > 0 && difference <= 120) {
+        interval = difference;
+        break;
+      }
+    }
+  }
+  return {
+    start: first?.text ?? "08:00",
+    intervalMinutes: String(interval),
+    groupsStartingOnTen: String(ordered.filter(group => group.startingHole === 10).length),
+  };
+}

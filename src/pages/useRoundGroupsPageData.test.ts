@@ -139,6 +139,30 @@ describe("Round Groups initial loading", () => {
     expect(result.current.data.groups[0].players.map(p => p.playerId)).toEqual([27]);
   });
 
+  it("initializes tee-time controls from persisted groups without changing a local draft", async () => {
+    const snapshot = unassignedSnapshot();
+    snapshot.groups.groups = [
+      { groupId: 24, groupNumber: 1, teeTime: "11:00:00", startingHole: 1, players: [] },
+      { groupId: 25, groupNumber: 2, teeTime: "11:12:00", startingHole: 1, players: [] },
+    ];
+    const initial = deferred<RoundSetupStatusResponse>();
+    getSetupStatus.mockReturnValue(initial.promise);
+    const { result } = renderGroupsEditor();
+    await act(async () => { initial.resolve(snapshot); });
+    expect(result.current.interactions.teeTimeStart).toBe("11:00");
+    expect(result.current.interactions.teeTimeIntervalMinutes).toBe("12");
+    expect(result.current.interactions.groupsStartingOnTen).toBe("0");
+    act(() => {
+      result.current.interactions.setTeeTimeStart("12:00");
+      result.current.interactions.movePlayerToGroup(result.current.interactions.unassignedPlayers[0], 1);
+    });
+    expect(result.current.interactions.teeTimeStart).toBe("12:00");
+    expect(result.current.interactions.dirty).toBe(true);
+    await act(async () => { await result.current.data.reloadPageState(); });
+    expect(result.current.interactions.teeTimeStart).toBe("11:00");
+    expect(result.current.interactions.dirty).toBe(false);
+  });
+
   it("ignores an obsolete load failure without clearing the current loading state", async () => {
     const obsolete = deferred<RoundSetupStatusResponse>();
     const current = deferred<RoundSetupStatusResponse>();

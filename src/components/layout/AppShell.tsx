@@ -4,13 +4,24 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import "./AppShell.css";
 
 const navigation = [
-  { to: "/trips", label: "Events" },
-  { to: "/admin/courses", label: "Course Master" },
-  { to: "/admin/players", label: "Player Master" },
+  { to: "/trips", label: "Events", short: "Events" },
+  { to: "/admin/courses", label: "Course Master", short: "Courses" },
+  { to: "/admin/players", label: "Player Master", short: "Players" },
 ];
 
 export default function AppShell() {
   const [appBusy, setAppBusy] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return window.localStorage.getItem("gem.sidebarCollapsed") === "true"; }
+    catch { return false; }
+  });
+  function toggleSidebar() {
+    setCollapsed(current => !current);
+  }
+  useEffect(() => {
+    try { window.localStorage.setItem("gem.sidebarCollapsed", String(collapsed)); }
+    catch { /* Navigation works without local storage. */ }
+  }, [collapsed]);
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -30,14 +41,20 @@ export default function AppShell() {
   }
 
   return (
-    <div className="gem-app-shell">
+    <div className={`gem-app-shell${collapsed ? " gem-sidebar-collapsed" : ""}`}>
       <aside className="gem-sidebar app-shell-no-print no-print">
         <div className="gem-brand">
           <span className="gem-brand-mark" aria-hidden="true">GEM</span>
           <strong><span>Golf Event</span> <span>Manager</span></strong>
         </div>
+        <button type="button" className="gem-sidebar-toggle" onClick={toggleSidebar}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed}>
+          <span aria-hidden="true">{collapsed ? "»" : "«"}</span>
+          <span className="gem-sidebar-toggle-text">Collapse</span>
+        </button>
         <nav className="gem-nav" aria-label="Primary navigation">
-          {navigation.map(({ to, label }) => (
+          {navigation.map(({ to, label, short }) => (
             <NavLink
               key={to}
               to={to}
@@ -45,10 +62,12 @@ export default function AppShell() {
                 "gem-nav-link" + (isActive || (to === "/trips" && pathname.startsWith("/rounds/")) ? " active" : "")
               }
               onClick={blockNavigationWhenBusy}
+              aria-label={label}
+              title={label}
               aria-disabled={appBusy}
               tabIndex={appBusy ? -1 : undefined}
             >
-              {label}
+              <span className="gem-nav-full">{label}</span><span className="gem-nav-short" aria-hidden="true">{short}</span>
             </NavLink>
           ))}
         </nav>

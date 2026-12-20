@@ -59,7 +59,7 @@ describe("Course master list characterization (before extraction)", () => {
     expect(screen.getByText("1 showing • 2 total • 1 active")).toBeInTheDocument();
     expect(onlyActive()).toBeChecked();
     expect(screen.queryByText("Willow Creek")).not.toBeInTheDocument();
-    expect(screen.getByText("Tees:").parentElement?.textContent).toContain("3");
+    expect(within(screen.getByText("Oak Ridge").closest("tr")!).getByRole("cell", { name: "3", exact: true })).toBeInTheDocument();
   });
   it("includes inactive courses when Only Active Courses is unchecked", async () => {
     await loaded();
@@ -67,6 +67,21 @@ describe("Course master list characterization (before extraction)", () => {
     expect(screen.getByText("Willow Creek")).toBeInTheDocument();
     expect(screen.getByText("2 showing • 2 total • 1 active")).toBeInTheDocument();
     expect(screen.getByText("Inactive")).toBeInTheDocument();
+  });
+  it("sorts visible courses by tee count without changing the active filter", async () => {
+    await loaded();
+    fireEvent.click(onlyActive());
+    const heading = screen.getByRole("columnheader", { name: "Tees" });
+    const sort = within(heading).getByRole("button", { name: "Tees" });
+    fireEvent.click(sort);
+    expect(heading).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Willow Creek");
+    fireEvent.click(sort);
+    expect(heading).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Oak Ridge");
+    fireEvent.click(onlyActive());
+    expect(screen.queryByText("Willow Creek")).not.toBeInTheDocument();
+    expect(heading).toHaveAttribute("aria-sort", "descending");
   });
   it("filters by name and location without regard to letter case or surrounding whitespace", async () => {
     await loaded();
