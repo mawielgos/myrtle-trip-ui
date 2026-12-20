@@ -352,3 +352,121 @@ test("finalized mid-round withdrawal removes history; restored complete score re
   expect(restored.find(h => h.playerId === f.players[1].id)).toMatchObject({ grossScore: 90, adjustedGrossScore: 90, differential: 18 });
   await showNetResult(page, f, r, 90, 82, 1);
 });
+
+test("delete a planning event without deleting another event's score history for the same golfer", async ({ request }) => {
+  const f = await setup(request, { indexes: [null], method: "GHIN_HISTORY" });
+  const original = historyInput(f, 84, "2027-08-05", "Disposable History", 1);
+  await ok(await request.post(f.historyPath, { data: original }));
+  const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
+  const otherId = await (await ok(await request.post("/api/trips", { data: {
+    name: `Playwright Retained History ${token}`, tripYear: 2027, tripCode: `KEEP_${token}`,
+    entryFee: 0, tripStartDate: "2027-09-01", tripEndDate: "2027-09-02",
+    plannedRoundCount: 1, handicapsEnabled: true, handicapMethod: "GHIN_HISTORY", playerIds: [f.players[0].id],
+  } }))).json() as number;
+  const otherPath = `/api/trips/${otherId}/manual-score-history`;
+  await ok(await request.post(otherPath, { data: { ...original, grossScore: 88, courseName: "Retained History" } }));
+  const retained = await (await ok(await request.get(otherPath))).json();
+  expect(retained).toMatchObject([{ playerId: f.players[0].id, differential: 16 }]);
+  await ok(await request.put(`${f.tripPath}/bill-inventory`, { data: {
+    hundredsCount: 1, fiftiesCount: 2, twentiesCount: 3, tensCount: 4, fivesCount: 5, onesCount: 6,
+  } }));
+  await ok(await request.delete(f.tripPath));
+  const list = await (await ok(await request.get("/api/trips?includeArchived=true"))).json() as { tripId: number }[];
+  expect(list.some(t => t.tripId === f.tripId)).toBeFalsy();
+  expect(list.some(t => t.tripId === otherId)).toBeTruthy();
+  expect((await request.get(f.tripPath)).ok()).toBeFalsy();
+  expect(await (await ok(await request.get(otherPath))).json()).toEqual(retained);
+  expect(await (await ok(await request.get(`/api/players/${f.players[0].id}`))).json()).toMatchObject({
+    playerId: f.players[0].id, displayName: f.players[0].name, active: true,
+  });
+});
+
+test("cash distribution persists event bill inventory and verifies exact prize payments after reload", async ({ page, request }) => {
+  const f = await setup(request, { indexes: [8, 10] });
+  const prizePath = `${f.tripPath}/prizes`;
+  const schedules = await (await ok(await request.get(prizePath))).json() as {
+    gameKey: string; gameName: string; resultScope: string; payoutUnit: string;
+  }[];
+  const key = "ROUND_NUMBER_1_EVENT_INDIVIDUAL_LOW_NET";
+  expect(schedules.map(s => s.gameKey)).toContain(key);
+  await ok(await request.put(prizePath, { data: {
+    schedules: schedules.map(s => ({
+      gameKey: s.gameKey, gameName: s.gameName, resultScope: s.resultScope, payoutUnit: s.payoutUnit,
+      payouts: s.gameKey === key ? [
+        { finishingPlace: 1, amountPerPlayer: 35 },
+        { finishingPlace: 2, amountPerPlayer: 15 },
+      ] : [],
+    })),
+  } }));
+  const [id] = await f.start();
+  const r = await assign(f, id);
+  await r.save(filled(4), filled(5));
+  await r.finalize();
+  const winnings = await (await ok(await request.get(`${prizePath}/winnings`))).json() as {
+    totalAmount: number; playerTotals: { playerId: number; totalAmount: number }[];
+  };
+  expect(winnings.totalAmount).toBe(50);
+  expect(winnings.playerTotals.find(p => p.playerId === f.players[0].id)).toMatchObject({ totalAmount: 35 });
+  expect(winnings.playerTotals.find(p => p.playerId === f.players[1].id)).toMatchObject({ totalAmount: 15 });
+  await page.goto(`/trips/${f.tripId}/money-distribution`);
+  await expect(page.getByText(/Cash short — available cash is less/)).toBeVisible();
+  const billsTable = page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Cash Total" }) });
+  const inputs = billsTable.getByRole("textbox");
+  await expect(inputs).toHaveCount(6);
+  const counts = ["0", "0", "1", "2", "2", "0"];
+  for (const [index, count] of counts.entries()) await inputs.nth(index).fill(count);
+  await expect(page.getByText("Good — every player payout can be made exactly with the available bills.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save Bill Counts", exact: true }).click();
+  await expect(page.getByText("Bill counts saved for this event.", { exact: true })).toBeVisible();
+  expect(await (await ok(await request.get(`${f.tripPath}/bill-inventory`))).json()).toMatchObject({
+    hundredsCount: 0, fiftiesCount: 0, twentiesCount: 1, tensCount: 2, fivesCount: 2, onesCount: 0,
+  });
+  await page.reload();
+  for (const [index, count] of counts.entries()) await expect(inputs.nth(index)).toHaveValue(count);
+  const cashRow = billsTable.locator("tbody tr");
+  await expect(cashRow.getByRole("cell").nth(6)).toHaveText("$50");
+  await expect(cashRow.getByRole("cell").nth(7)).toHaveText("$50");
+  await expect(cashRow.getByRole("cell").nth(8)).toHaveText("$0");
+  for (const [index, player] of f.players.entries()) {
+    const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: player.name, exact: true }) });
+    const payout = index === 0 ? "$35" : "$15";
+    await expect(row.getByRole("cell").nth(1)).toHaveText(payout);
+    await expect(row.getByRole("cell").nth(8)).toHaveText(payout);
+    await expect(row.getByRole("cell").nth(9)).toHaveText("Good");
+  }
+});
+
+test("concurrent prize setup reads create each round and tournament prize schedule exactly once", async ({ request }) => {
+  const f = await setup(request, { indexes: [10], roundCount: 2 });
+  const planned = await (await ok(await request.get(`${f.tripPath}/planned-rounds`))).json() as { plannedRoundId: number }[];
+  expect(planned).toHaveLength(2);
+  await ok(await request.put(`${f.tripPath}/tournament`, { data: {
+    enabled: true, name: "E2E Concurrent Tournament", standingsLabel: "E2E Tournament Standings",
+    lowNetEnabled: true, lowGrossEnabled: true, lowNetName: "E2E Low Net", lowGrossName: "E2E Low Gross",
+    includedPlannedRoundIds: planned.map(round => round.plannedRoundId),
+  } }));
+
+  const prizePath = `${f.tripPath}/prizes`;
+  type Schedule = { scheduleId: number; gameKey: string };
+  const expectedKeys = [
+    "TOURNAMENT_LOW_NET", "TOURNAMENT_LOW_GROSS",
+    "ROUND_NUMBER_1_EVENT_INDIVIDUAL_LOW_NET", "ROUND_NUMBER_2_EVENT_INDIVIDUAL_LOW_NET",
+  ].sort();
+  const signature = (schedules: Schedule[]) => schedules.map(s => [s.gameKey, s.scheduleId])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+
+  // The trip has never loaded its prize page. Start overlapping first reads
+  // before waiting for any one response to complete.
+  const results = await Promise.all(Array.from({ length: 8 }, () => request.get(prizePath)));
+  let first: Schedule[] | undefined;
+  for (const response of results) {
+    const schedules = await (await ok(response)).json() as Schedule[];
+    expect(schedules.map(s => s.gameKey).sort()).toEqual(expectedKeys);
+    expect(new Set(schedules.map(s => s.scheduleId)).size).toBe(expectedKeys.length);
+    expect(schedules.every(s => s.scheduleId > 0)).toBeTruthy();
+    if (!first) first = schedules;
+    expect(signature(schedules)).toEqual(signature(first));
+  }
+  const persisted = await (await ok(await request.get(prizePath))).json() as Schedule[];
+  expect(signature(persisted)).toEqual(signature(first!));
+});

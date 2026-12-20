@@ -87,9 +87,18 @@ test("complete and lock event, allow authorized corrections, and restore the loc
   const playerRow = page.getByRole("row").filter({ hasText: lastName });
   await expect(playerRow).toHaveCount(1);
   await playerRow.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Save Event", exact: true }).click();
-  await expect(page).toHaveURL(/\/trips\/\d+$/);
-  const tripId = Number(new URL(page.url()).pathname.split("/").at(-1));
+  const [createdEvent] = await Promise.all([
+    page.waitForResponse(response =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/trips",
+      { timeout: 30_000 },
+    ),
+    page.getByRole("button", { name: "Save Event", exact: true }).click(),
+  ]);
+  expect(createdEvent.ok(), await createdEvent.text()).toBeTruthy();
+  const tripId = Number(await createdEvent.json());
+  expect(tripId).toBeGreaterThan(0);
+  await expect(page).toHaveURL(new RegExp(`/trips/${tripId}$`), { timeout: 15_000 });
 
   await page.goto(`/trips/${tripId}/planned-rounds`);
   await expect(page.getByRole("heading", { name: "Planned Rounds" })).toBeVisible();

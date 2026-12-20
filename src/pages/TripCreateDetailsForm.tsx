@@ -7,7 +7,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
     tripName, setTripName, tripYear, setTripYear, tripCode, setTripCode,
     entryFee, setEntryFee, tripStartDate, setTripStartDate, tripEndDate, setTripEndDate,
     plannedRoundCount, setPlannedRoundCount, handicapsEnabled, setHandicapsEnabled,
-    handicapMethod, setHandicapMethod, usesFrozenGhinIndex, handleAutoCode, saving, initialized,
+    handicapMethod, setHandicapMethod, usesFrozenGhinIndex, handleAutoCode, loading, saving, initialized,
   } = controller;
   return (
       <div style={sectionStyle}>
@@ -27,7 +27,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={tripName}
               onChange={(e) => setTripName(e.target.value)}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -39,7 +39,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={tripYear}
               onChange={(e) => setTripYear(e.target.value)}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -51,7 +51,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={tripCode}
               onChange={(e) => setTripCode(e.target.value.toUpperCase())}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -63,7 +63,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={entryFee}
               onChange={(e) => setEntryFee(e.target.value)}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -75,7 +75,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={tripStartDate}
               onChange={(e) => setTripStartDate(e.target.value)}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -87,7 +87,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={tripEndDate}
               onChange={(e) => setTripEndDate(e.target.value)}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -114,7 +114,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
                 }
               }}
               style={formInputStyle}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
           </label>
 
@@ -132,7 +132,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               type="checkbox"
               checked={!handicapsEnabled}
               onChange={(e) => setHandicapsEnabled(!e.target.checked)}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             />
             Scratch / no handicaps
           </label>
@@ -144,7 +144,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
               value={handicapMethod}
               onChange={(e) => setHandicapMethod(e.target.value)}
               style={formInputStyle}
-              disabled={saving || initialized || !handicapsEnabled}
+              disabled={loading || saving || initialized || !handicapsEnabled}
             >
               <option value="FROZEN_GHIN_INDEX">Frozen GHIN</option>
               <option value="GHIN_HISTORY">GHIN History</option>
@@ -191,7 +191,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
             style={buttonStyle}
             type="button"
             onClick={handleAutoCode}
-            disabled={saving || initialized}
+            disabled={loading || saving || initialized}
           >
             Build Event Code
           </button>

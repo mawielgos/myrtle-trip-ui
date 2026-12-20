@@ -74,7 +74,22 @@ function enterRequiredFields() {
 
 describe("Trip create/edit page characterization (before extraction)", () => {
   it("loads active players, alphabetizes the list, and defaults to an empty event", async () => {
-    await loadCreate();
+    // Loading can take longer than the user needs to start entering the details.
+    // Do not allow input that the initial load would later overwrite.
+    let finishLoading!: (value: typeof players) => void;
+    mocks.getPlayers.mockReturnValueOnce(new Promise<typeof players>((resolve) => {
+      finishLoading = resolve;
+    }));
+    render(<TripCreatePage />);
+    expect(screen.getByLabelText("Event Name")).toBeDisabled();
+    expect(screen.getByLabelText("Event Start Date")).toBeDisabled();
+    expect(screen.getByLabelText("Event End Date")).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /Scratch \/ no handicaps/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Event", exact: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Event and Continue", exact: true })).toBeDisabled();
+    finishLoading(players);
+    await waitFor(() => expect(screen.getByLabelText("Event Start Date")).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Save Event", exact: true })).toBeEnabled();
     expect(mocks.getPlayers).toHaveBeenCalledTimes(1);
     expect(mocks.getTrip).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Event Name")).toHaveValue("");

@@ -412,3 +412,105 @@ test("4-Man Scramble short team: require and persist the extra-shot rotation exc
   await finalize(f);
   await expectTeamResults(page, f, [scrambleResult(70, 2), scrambleResult(69, 1)]);
 });
+
+test("reset unscored scramble with a saved team exception, preserve planning and restart cleanly", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(4), true);
+  const tripPath = `/api/trips/${f.tripId}`;
+  const exceptionPath = `${f.roundPath}/team-exceptions`;
+  const data = { roundTeamId: f.teams[1].roundTeamId, exceptionType: "EXTRA_SHOT_ROTATION", active: true };
+  const previousException = await (await ok(await request.post(exceptionPath, { data }))).json() as { id: number };
+  await ok(await request.delete(`${exceptionPath}/${previousException.id}`));
+  // Reset must remove inactive exception records as well as the active replacement.
+  const activeException = await (await ok(await request.post(exceptionPath, { data }))).json() as { id: number };
+  expect(activeException.id).not.toBe(previousException.id);
+  expect(await f.readiness()).toMatchObject({ teamsReady: true, readyForScoring: true });
+  const planned = await (await ok(await request.get(`${tripPath}/planned-rounds`))).json();
+  const playerIds = async () => {
+    const roster = await (await ok(await request.get(`${tripPath}/players`))).json() as { playerId: number }[];
+    return roster.map(p => p.playerId).sort((a, b) => a - b);
+  };
+  const beforePlayers = await playerIds();
+
+  await page.goto(`/trips/${f.tripId}`);
+  await page.getByRole("button", { name: "Reset Start", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Reset Event Start" });
+  await expect(dialog).toBeVisible();
+  const [resetResponse] = await Promise.all([
+    page.waitForResponse(response =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === `${tripPath}/reset-start`,
+    ),
+    dialog.getByRole("button", { name: "Reset Event", exact: true }).click(),
+  ]);
+  expect(resetResponse.ok(), `Reset start returned ${resetResponse.status()}: ${await resetResponse.text()}`).toBeTruthy();
+  await expect(page.getByText("Event start reset. You can update planning values and start the event again.", { exact: true })).toBeVisible({ timeout: 15_000 });
+  expect(await (await ok(await request.get(tripPath))).json()).toMatchObject({ status: "PLANNING", initialized: false });
+  expect(await (await ok(await request.get(`${tripPath}/rounds`))).json()).toEqual([]);
+  expect(await (await ok(await request.get(`${tripPath}/planned-rounds`))).json()).toEqual(planned);
+  expect(await playerIds()).toEqual(beforePlayers);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start Event", exact: true })).toBeEnabled();
+  await ok(await request.post(`${tripPath}/initialize`));
+  const restarted = await (await ok(await request.get(`${tripPath}/rounds`))).json() as { roundId: number }[];
+  expect(restarted).toHaveLength(1);
+  expect(restarted[0].roundId).not.toBe(f.roundId);
+  const newRoundPath = `/api/rounds/${restarted[0].roundId}`;
+  const cards = await (await ok(await request.get(`${newRoundPath}/scorecards`))).json() as RoundScorecardSummary[];
+  expect(cards.map(c => c.playerId).sort((a, b) => a - b)).toEqual(beforePlayers);
+  expect(cards.every(c => c.grossScore == null && c.netScore == null)).toBeTruthy();
+  expect(await (await ok(await request.get(`${newRoundPath}/team-exceptions`))).json()).toMatchObject({ exceptions: [] });
+});
+
+test("partially scored scramble cannot be reset or deleted and retains its saved teams and scores", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(2));
+  const tripPath = `/api/trips/${f.tripId}`;
+  await saveScramble(f, "TOTAL", [71]);
+  const before = await readScramble(f);
+  const teams = await f.readTeams();
+  const groups = await f.readGroups();
+
+  const reset = await request.post(`${tripPath}/reset-start`);
+  expect(reset.status(), await reset.text()).toBe(409);
+  expect(await reset.json()).toMatchObject({ error: "Cannot reset trip start after scoring has begun." });
+  const deletion = await request.delete(tripPath);
+  expect(deletion.status(), await deletion.text()).toBe(409);
+  expect(await deletion.json()).toMatchObject({ error: "Only trips with no started rounds can be deleted." });
+
+  expect(await (await ok(await request.get(tripPath))).json()).toMatchObject({ status: "IN_PROGRESS", initialized: true });
+  expect(await readScramble(f)).toEqual(before);
+  expect(await f.readTeams()).toEqual(teams);
+  expect(await f.readGroups()).toEqual(groups);
+  await saveScramble(f, "TOTAL", [71, 73]);
+  await finalize(f);
+  await expectTeamResults(page, f, [scrambleResult(71, 1), scrambleResult(73, 2)]);
+});
+
+test("archive and restore a completed event without altering finalized results or unlocking scores", async ({ page, request }) => {
+  const f = await createTeamRound(request, scramble(2));
+  const tripPath = `/api/trips/${f.tripId}`;
+  await saveScramble(f, "TOTAL", [68, 72]);
+  await finalize(f);
+  await ok(await request.post(`${tripPath}/complete`));
+  const before = await readScramble(f);
+  const eventListItem = async (includeArchived = false) => {
+    const list = await (await ok(await request.get(`/api/trips?includeArchived=${includeArchived}`))).json() as { tripId: number }[];
+    return list.find(t => t.tripId === f.tripId);
+  };
+  expect(await eventListItem()).toMatchObject({ status: "COMPLETE", archived: false, canDelete: false, canArchive: true, canRestore: false });
+  await ok(await request.post(`${tripPath}/archive`));
+  expect(await eventListItem()).toBeUndefined();
+  expect(await eventListItem(true)).toMatchObject({ status: "COMPLETE", archived: true, canDelete: false, canArchive: false, canRestore: true });
+  expect(await (await ok(await request.get(tripPath))).json()).toMatchObject({ status: "COMPLETE", archived: true });
+  expect(await readScramble(f)).toEqual(before);
+
+  await ok(await request.post(`${tripPath}/restore`));
+  expect(await eventListItem()).toMatchObject({ status: "COMPLETE", archived: false, canDelete: false, canArchive: true, canRestore: false });
+  expect(await readScramble(f)).toEqual(before);
+  const locked = await request.put(`${f.roundPath}/scramble-scores`, { data: {
+    entryMode: "TOTAL", teams: [{ roundTeamId: f.teams[0].roundTeamId, totalScore: 65 }],
+  } });
+  expect(locked.status(), await locked.text()).toBe(409);
+  expect(await readScramble(f)).toEqual(before);
+  await expectTeamResults(page, f, [scrambleResult(68, 1), scrambleResult(72, 2)]);
+});

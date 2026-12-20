@@ -8,7 +8,7 @@ import TripCreatePlayersSection from "./TripCreatePlayersSection";
 
 export default function TripCreatePage() {
   const controller = useTripCreateController();
-  const { isEditMode, numericTripId, saving, initialized, error, message,
+  const { isEditMode, numericTripId, loading, saving, initialized, error, message,
     confirmIfNeeded, handleBack, handleSave } = controller;
 
   return (
@@ -28,7 +28,7 @@ export default function TripCreatePage() {
               style={primaryButtonStyle}
               type="button"
               onClick={handleSave}
-              disabled={saving || initialized}
+              disabled={loading || saving || initialized}
             >
               {saving ? "Saving..." : isEditMode ? "Save Event Changes" : "Save Event"}
             </button>
@@ -54,7 +54,7 @@ export default function TripCreatePage() {
           style={primaryButtonStyle}
           type="button"
           onClick={handleSave}
-          disabled={saving || initialized}
+          disabled={loading || saving || initialized}
         >
           {saving
             ? "Saving..."
