@@ -128,8 +128,8 @@ export default function RoundPlayerScoringSection(props: Props) {
   }
 
   return (
-<section style={sectionStyle}>
-  <div className="scorecard-grid-wrap" style={scoringTableWrapStyle}>
+<section style={sectionStyle} className="gem-scoring-grid-panel">
+  <div className="scorecard-grid-wrap gem-scoring-scroll" style={scoringTableWrapStyle} role="region" aria-label="Player scores" tabIndex={0}>
     <table className="scorecard-grid" style={tableStyle}>
       <thead>
         <tr className="scorecard-hole-header">

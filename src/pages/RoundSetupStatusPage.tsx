@@ -13,13 +13,13 @@ export default function RoundSetupStatusPage() {
     useRoundSetupStatusController();
 
   if (loading) return <div style={{ padding: "16px" }}>Loading round setup...</div>;
-  if (error) return <div style={pageContainerMediumStyle}><div style={errorBoxStyle}>{error}</div></div>;
+  if (error) return <div style={pageContainerMediumStyle} className="gem-workflow"><div style={errorBoxStyle}>{error}</div></div>;
   if (!data || !round || !readiness || !groups || !teamAssignment || !summary) {
-    return <div style={pageContainerMediumStyle}><div style={errorBoxStyle}>Round setup data was not found.</div></div>;
+    return <div style={pageContainerMediumStyle} className="gem-workflow"><div style={errorBoxStyle}>Round setup data was not found.</div></div>;
   }
 
   return (
-    <div style={pageContainerMediumStyle}>
+    <div style={pageContainerMediumStyle} className="gem-workflow">
       <PageHeader
         title="Round Workflow"
         subtitle={`${round.courseName ?? "Course not selected"} • ${formatRoundSetupDate(round.roundDate)} • ${formatRoundSetupFormat(round.format)}`}

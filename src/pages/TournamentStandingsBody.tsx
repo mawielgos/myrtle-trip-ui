@@ -287,7 +287,7 @@ export default function TournamentStandingsBody({
 return (
   <div
     style={pageContainerWideStyle}
-    className="tournament-standings-print-root"
+    className="tournament-standings-print-root gem-workflow gem-tournament-standings"
   >
     <PageHeader
       title={tournamentName}

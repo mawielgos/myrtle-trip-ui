@@ -26,12 +26,12 @@ export default function TripPlayerMaintenancePage() {
   } = useTripPlayerMaintenanceController(parsedTripId);
 
   if (loading) {
-    return <div style={pageContainerWideStyle}>Loading event player maintenance...</div>;
+    return <div style={pageContainerWideStyle} className="gem-workflow">Loading event player maintenance...</div>;
   }
 
   if (error || !trip) {
     return (
-      <div style={pageContainerWideStyle}>
+      <div style={pageContainerWideStyle} className="gem-workflow">
         <div style={errorBoxStyle}>{error ?? "Event not found."}</div>
         <button type="button" style={buttonStyle} onClick={() => navigate(`/trips/${parsedTripId}`)}>
           Event Detail
@@ -41,7 +41,7 @@ export default function TripPlayerMaintenancePage() {
   }
 
   return (
-    <div style={pageContainerWideStyle}>
+    <div style={pageContainerWideStyle} className="gem-workflow">
       <PageHeader
         title="Event Player Maintenance"
         subtitle={`${trip.tripName} · ${activePlayers.length} active / ${players.length} total`}

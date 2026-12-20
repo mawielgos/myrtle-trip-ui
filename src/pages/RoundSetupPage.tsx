@@ -9,7 +9,7 @@ export default function RoundSetupPage() {
   const { error, selectedTripId, confirmIfNeeded } = controller;
 
   return (
-    <div style={pageContainerMediumStyle}>
+    <div style={pageContainerMediumStyle} className="gem-workflow">
       <PageHeader
         title="Start Round"
         subtitle="Select the event, course, default tee, date, format, and handicap percent. Player-specific tee changes happen on the team/group setup page."

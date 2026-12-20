@@ -37,7 +37,7 @@ function keepScoreInputValueSelected(event: React.MouseEvent<HTMLInputElement>):
 export default function RoundScrambleScoringSection(props: Props) {
   const { scrambleGameLabel, scrambleModeLabel, scrambleEntryMode, scrambleRows, headerHoles, saving, finalizing, scoringReadOnly, finalized, updateScrambleMode, updateScrambleTotal, setInputRef, handleScrambleHoleChange, handleHoleKeyDown } = props;
   return (
-<section style={sectionStyle}>
+<section style={sectionStyle} className="gem-scoring-grid-panel">
   <div
     style={{
       display: "flex",
@@ -95,7 +95,7 @@ export default function RoundScrambleScoringSection(props: Props) {
   </div>
 
   {scrambleEntryMode === "TOTAL" ? (
-    <div style={tableWrapStyle}>
+    <div className="gem-scoring-scroll" style={tableWrapStyle} role="region" aria-label="Scramble team totals" tabIndex={0}>
       <table style={{ ...tableStyle, maxWidth: "720px" }}>
         <thead>
           <tr>
@@ -156,7 +156,7 @@ export default function RoundScrambleScoringSection(props: Props) {
       </table>
     </div>
   ) : (
-    <div className="scorecard-grid-wrap" style={tableWrapStyle}>
+    <div className="scorecard-grid-wrap gem-scoring-scroll" style={tableWrapStyle} role="region" aria-label="Scramble hole scores" tabIndex={0}>
       <table className="scorecard-grid scorecard-grid--scramble" style={tableStyle}>
         <thead>
           <tr className="scorecard-hole-header">

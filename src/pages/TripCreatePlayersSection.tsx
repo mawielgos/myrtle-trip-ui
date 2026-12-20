@@ -9,7 +9,7 @@ export default function TripCreatePlayersSection({ controller }: { controller: C
     frozenIndexes, setFrozenIndexes, saving, initialized, handicapsEnabled, usesFrozenGhinIndex,
   } = controller;
   return (
-      <div style={sectionStyle}>
+      <div style={sectionStyle} className="gem-create-roster">
         <div
           style={{
             display: "flex",
@@ -47,7 +47,7 @@ export default function TripCreatePlayersSection({ controller }: { controller: C
           </div>
         </div>
 
-        <div style={{ marginBottom: "12px", maxWidth: "320px" }}>
+        <div className="gem-create-roster-search">
           <label style={labelStyle} htmlFor="playerSearch">
             Search Players
             <input
@@ -68,7 +68,8 @@ export default function TripCreatePlayersSection({ controller }: { controller: C
         {loading ? (
           <div>Loading players...</div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <div className="gem-create-roster-scroll" role="region" aria-label="Available players" tabIndex={0}>
+          <table className="gem-workflow-table" style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0 }}>
             <thead>
               <tr>
                 <th style={thStyle}>Select</th>
@@ -80,10 +81,11 @@ export default function TripCreatePlayersSection({ controller }: { controller: C
             </thead>
             <tbody>
               {filteredPlayers.map((player) => (
-                <tr key={player.playerId}>
+                <tr key={player.playerId} className={selectedPlayerIds.includes(player.playerId) ? "gem-roster-selected" : undefined}>
                   <td style={tdStyle}>
                     <input
                       type="checkbox"
+                      aria-label={`Select ${player.displayName}`}
                       checked={selectedPlayerIds.includes(player.playerId)}
                       onChange={() => togglePlayer(player.playerId)}
                       disabled={saving || initialized}
@@ -142,6 +144,7 @@ export default function TripCreatePlayersSection({ controller }: { controller: C
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
   );

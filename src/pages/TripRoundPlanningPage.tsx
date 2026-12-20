@@ -132,7 +132,7 @@ export default function TripRoundPlanningPage() {
   }
 
   return (
-    <div ref={topAnchorRef} style={pageContainerMediumStyle}>
+    <div ref={topAnchorRef} style={pageContainerMediumStyle} className="gem-workflow">
       <PageHeader
         title="Event Round Planning"
         subtitle={`${tripName ? `${tripName} — ` : ""}${

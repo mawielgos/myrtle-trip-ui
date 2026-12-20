@@ -30,27 +30,6 @@ import type { useTripDetailViewState } from "./useTripDetailViewState";
 
 type TripDetailViewState = ReturnType<typeof useTripDetailViewState>;
 
-const dashboardGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1.45fr) minmax(340px, 0.9fr)",
-  gap: "16px",
-  alignItems: "start",
-};
-
-const metricGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
-  gap: "10px",
-};
-
-const metricCardStyle: CSSProperties = {
-  border: "1px solid #e6e8eb",
-  borderRadius: "8px",
-  padding: "10px 12px",
-  background: "#fafafa",
-  minWidth: 0,
-};
-
 const busyBannerStyle: CSSProperties = {
   ...warningBoxStyle,
   marginBottom: "16px",
@@ -184,7 +163,7 @@ function TripOverviewPanel({
   const pageBusy = initializingGhin;
 
   return (
-    <div style={{ ...sectionStyle, marginBottom: "16px" }}>
+    <div className="gem-event-overview">
       <PageHeader
         title={
           <span style={{ display: "inline-flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -287,29 +266,27 @@ function TripOverviewPanel({
         </div>
       ) : null}
 
-      <div style={metricGridStyle}>
-        <div style={metricCardStyle}>
+      <div className="gem-workflow-metrics" style={{ ...sectionStyle, padding: "10px 12px" }}>
+        <div className="gem-workflow-metric">
           <div style={{ color: "#666", fontSize: "12px", fontWeight: 700 }}>PLAYERS</div>
-          <div style={{ fontSize: "20px", fontWeight: 700 }}>{activePlayerCount}</div>
+          <div className="gem-workflow-metric-value">{activePlayerCount}</div>
           <div style={{ color: "#666", fontSize: "13px" }}>Active / {playerCount} total</div>
         </div>
 
-        <div style={metricCardStyle}>
+        <div className="gem-workflow-metric">
           <div style={{ color: "#666", fontSize: "12px", fontWeight: 700 }}>ROUNDS</div>
-          <div style={{ fontSize: "20px", fontWeight: 700 }}>{finalizedRoundCount} / {initializedRoundCount}</div>
+          <div className="gem-workflow-metric-value">{finalizedRoundCount} / {initializedRoundCount}</div>
           <div style={{ color: "#666", fontSize: "13px" }}>Finalized / created</div>
         </div>
 
-        <div style={metricCardStyle}>
+        <div className="gem-workflow-metric">
           <div style={{ color: "#666", fontSize: "12px", fontWeight: 700 }}>PLANNED ROUNDS</div>
-          <div style={{ fontSize: "20px", fontWeight: 700 }}>{plannedRoundCount}</div>
-          <div style={{ color: "#666", fontSize: "13px" }}>Event setup schedule</div>
+          <div className="gem-workflow-metric-value">{plannedRoundCount}</div>
         </div>
 
-        <div style={metricCardStyle}>
+        <div className="gem-workflow-metric">
           <div style={{ color: "#666", fontSize: "12px", fontWeight: 700 }}>ENTRY FEE</div>
-          <div style={{ fontSize: "20px", fontWeight: 700 }}>{formatCurrency(trip.entryFee)}</div>
-          <div style={{ color: "#666", fontSize: "13px" }}>Prize funding basis</div>
+          <div className="gem-workflow-metric-value">{formatCurrency(trip.entryFee)}</div>
         </div>
       </div>
     </div>
@@ -391,7 +368,7 @@ export default function TripDetailBody({
   } = viewState;
 
   return (
-    <div style={pageContainerWideStyle}>
+    <div style={pageContainerWideStyle} className="gem-workflow gem-event-dashboard">
       {initializingGhin ? <div style={busyOverlayStyle} aria-hidden="true" /> : null}
 
       <TripOverviewPanel
@@ -430,14 +407,17 @@ export default function TripDetailBody({
       ) : null}
 
       <div
+        className="gem-event-dashboard-grid"
         style={{
-          ...dashboardGridStyle,
           opacity: initializingGhin ? 0.58 : 1,
           pointerEvents: initializingGhin ? "none" : "auto",
         }}
         aria-busy={initializingGhin}
       >
         <div style={{ minWidth: 0 }}>
+          {tripStarted ? (
+            <TripCurrentRoundPanel trip={trip} currentRound={trip.currentRound} currentRoundDetail={currentRoundDetail} onNavigate={onNavigate} />
+          ) : null}
           {!tripStarted ? (
             <>
               <TripReadinessPanel tripStatus={trip.status} readiness={readiness} readinessBanner={readinessBanner} />
@@ -463,7 +443,6 @@ export default function TripDetailBody({
         </div>
 
         <div style={{ minWidth: 0 }}>
-          <TripCurrentRoundPanel trip={trip} currentRound={trip.currentRound} currentRoundDetail={currentRoundDetail} onNavigate={onNavigate} />
           <TripRosterPanel
             tripId={trip.tripId}
             players={players}

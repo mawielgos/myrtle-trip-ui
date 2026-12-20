@@ -12,7 +12,7 @@ export default function TripCreatePage() {
     confirmIfNeeded, handleBack, handleSave } = controller;
 
   return (
-    <div style={pageContainerMediumStyle}>
+    <div style={pageContainerMediumStyle} className="gem-workflow">
       <PageHeader
         title={isEditMode ? "Edit Event" : "Create Event"}
         actions={

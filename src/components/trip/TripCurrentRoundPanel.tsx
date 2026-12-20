@@ -235,12 +235,12 @@ export default function TripCurrentRoundPanel({
   }, [currentRound, setupStatus]);
 
   return (
-    <div style={{ ...sectionStyle, marginBottom: "16px" }}>
+    <div className="gem-current-round-panel" style={{ ...sectionStyle, marginBottom: "12px" }}>
       <h2 style={{ marginTop: 0, marginBottom: "12px" }}>Current Round</h2>
 
       {currentRound ? (
-        <div>
-          <div style={{ fontWeight: 700, marginBottom: "6px" }}>
+        <div className="gem-current-round-body">
+          <div style={{ fontWeight: 700, marginBottom: "2px" }}>
             Round {currentRound.roundNumber}
           </div>
 
@@ -250,8 +250,9 @@ export default function TripCurrentRoundPanel({
 
           <div
             style={{
-              display: "grid",
-              gap: "6px",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "6px 14px",
               fontSize: "13px",
               color: "#555",
               marginBottom: "12px",
@@ -279,7 +280,7 @@ export default function TripCurrentRoundPanel({
             {loadingStatus ? "Checking round progress..." : panelState?.helperText}
           </div>
 
-          <div style={{ display: "grid", gap: "8px" }}>
+          <div className="gem-current-round-actions">
             {panelState?.primaryAction ? (
               <button
                 type="button"

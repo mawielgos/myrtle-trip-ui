@@ -38,7 +38,7 @@ export default function RoundScoringView(props: Props) {
   const eventRoundLabel = formatEventRoundLabel(eventRoundNumber, status.roundId);
   const actionProps = { scoringReadOnly, finalized: status.finalized, canFinalize, hasIncompleteScorecards, isScramble, readinessBlocksScoring, showSaveButton, saveDisabled, saveButtonLabel, saving, refreshHandicapsDisabled, refreshingHandicaps, hasChanges, finalizeDisabled, finalizing, handleSaveScores, handleRefreshHandicaps, handleFinalizeRound };
   return (
-    <div style={pageContainerWideStyle}>
+    <div style={pageContainerWideStyle} className="gem-workflow gem-round-scoring">
       <PageHeader title="Round Scoring" subtitle={`${eventRoundLabel}${status.courseName ? ` • ${status.courseName}` : ""}${status.teeName ? ` • ${status.teeName}` : ""}${status.roundDate ? ` • ${status.roundDate}` : ""}`} actions={<>
         <TripDetailButton tripId={status.tripId} onBeforeNavigate={confirmIfNeeded} />
         <button type="button" style={buttonStyle} onClick={() => void navigateIfConfirmed(`/rounds/${status.roundId}/results`)}>Results</button>

@@ -105,7 +105,7 @@ export default function RoundResultsPageShell({
   } = viewState;
 
   return (
-    <div style={pageContainerWideStyle} className="round-results-print-root">
+    <div style={pageContainerWideStyle} className="round-results-print-root gem-workflow gem-round-results">
       <PageHeader
         title="Round Results"
         className="round-results-no-print"
@@ -159,9 +159,9 @@ export default function RoundResultsPageShell({
         <RoundProgressBar roundId={status.roundId} currentStep="results" format={status.format} finalized={status.finalized} />
       </div>
 
-      <section style={sectionStyle}>
+      <section style={sectionStyle} className="gem-results-snapshot">
         <h2 style={sectionTitleStyle}>Round Snapshot</h2>
-        <div style={summaryGridStyle}>
+        <div style={summaryGridStyle} className="gem-results-metrics">
           <div style={summaryCardStyle}>
             <div style={summaryLabelStyle}>{eventSummaryLabel ? "Events" : "Primary Scoring"}</div>
             <div style={summaryValueStyle}>{eventSummaryLabel || primaryScoringLabel}</div>

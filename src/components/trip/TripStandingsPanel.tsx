@@ -115,9 +115,6 @@ export default function TripStandingsPanel({
     <div style={{ ...sectionStyle, marginBottom: "16px" }}>
       <h2 style={{ marginTop: 0, marginBottom: "12px" }}>Results</h2>
 
-      <div style={{ fontSize: "14px", color: "#555", marginBottom: "12px" }}>
-        Review finalized round results, multi-round tournament standings, and payout summaries.
-      </div>
 
       {showTournamentStandings ? (
         <div style={{ marginBottom: "14px" }}>
@@ -223,7 +220,7 @@ export default function TripStandingsPanel({
             Finalized round results will appear here.
           </div>
         ) : (
-          <div style={{ display: "grid", gap: "8px" }}>
+          <div className="gem-finalized-round-links">
             {finalizedRounds.map((round) => (
               <button
                 key={round.roundId}

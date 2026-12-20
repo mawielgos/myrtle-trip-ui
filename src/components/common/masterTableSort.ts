@@ -13,7 +13,7 @@ export function sortMasterRows<T>(
     if (missing(left)) return missing(right) ? 0 : 1;
     if (missing(right)) return -1;
     const result = typeof left === "number" && typeof right === "number"
-      ? left - right : collator.compare(String(left), String(right));
+      ? left - right : collator.compare(String(left).trim(), String(right).trim());
     return direction === "asc" ? result : -result;
   });
 }

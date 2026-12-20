@@ -15,16 +15,15 @@ interface RoundReadinessPanelProps {
 
 const statusGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))",
   gap: "8px",
   marginTop: "12px",
 };
 
 const statusCardStyle: CSSProperties = {
-  border: "1px solid #ddd",
-  borderRadius: "8px",
-  padding: "8px 10px",
-  background: "#fafafa",
+  borderLeft: "2px solid #d8e6ed",
+  padding: "4px 10px",
+  background: "#f7fafb",
 };
 
 const statusLabelStyle: CSSProperties = {
@@ -84,19 +83,19 @@ export default function RoundReadinessPanel({
       <div style={statusGridStyle}>
         <div style={statusCardStyle}>
           <div style={statusLabelStyle}>Scorecards</div>
-          <div style={statusValueStyle}>{yesNo(readiness.scorecardsReady)}</div>
+          <div style={{ ...statusValueStyle, color: readiness.scorecardsReady ? "#27653c" : "#9b4c26" }}>{yesNo(readiness.scorecardsReady)}</div>
         </div>
         <div style={statusCardStyle}>
           <div style={statusLabelStyle}>Groups</div>
-          <div style={statusValueStyle}>{yesNo(readiness.groupsReady)}</div>
+          <div style={{ ...statusValueStyle, color: readiness.groupsReady ? "#27653c" : "#9b4c26" }}>{yesNo(readiness.groupsReady)}</div>
         </div>
         <div style={statusCardStyle}>
           <div style={statusLabelStyle}>Teams</div>
-          <div style={statusValueStyle}>{yesNo(readiness.teamsReady)}</div>
+          <div style={{ ...statusValueStyle, color: readiness.teamsReady ? "#27653c" : "#9b4c26" }}>{yesNo(readiness.teamsReady)}</div>
         </div>
         <div style={statusCardStyle}>
           <div style={statusLabelStyle}>Tees</div>
-          <div style={statusValueStyle}>{yesNo(readiness.teesReady)}</div>
+          <div style={{ ...statusValueStyle, color: readiness.teesReady ? "#27653c" : "#9b4c26" }}>{yesNo(readiness.teesReady)}</div>
         </div>
       </div>
 

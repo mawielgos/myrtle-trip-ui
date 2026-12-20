@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import "./AppShell.css";
+import "../../styles/workflow.css";
 
 const navigation = [
   { to: "/trips", label: "Events", short: "Events" },

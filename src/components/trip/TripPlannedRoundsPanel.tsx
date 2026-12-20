@@ -148,7 +148,7 @@ export default function TripPlannedRoundsPanel({
       {plannedRounds.length === 0 ? (
         <div style={{ color: "#555" }}>No planned rounds yet.</div>
       ) : (
-        <div style={{ display: "grid", gap: "10px" }}>
+        <div style={{ display: "grid", gap: "7px" }}>
           {plannedRounds.map((plannedRound) => {
             const action = buildPlannedRoundAction(
               tripId,
@@ -162,7 +162,7 @@ export default function TripPlannedRoundsPanel({
                 style={{
                   border: "1px solid #e6e6e6",
                   borderRadius: "8px",
-                  padding: "12px",
+                  padding: "9px 11px",
                   background: "#fafafa",
                 }}
               >
@@ -170,19 +170,19 @@ export default function TripPlannedRoundsPanel({
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
-                    gap: "12px",
-                    alignItems: "flex-start",
+                    gap: "8px",
+                    alignItems: "center",
                     flexWrap: "wrap",
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: "1 1 540px" }}>
+                  <div style={{ minWidth: 0, flex: "1 1 240px" }}>
                     <div
                       style={{
                         display: "flex",
                         alignItems: "center",
                         gap: "8px",
                         flexWrap: "wrap",
-                        marginBottom: "6px",
+                        marginBottom: "3px",
                       }}
                     >
                       <div style={{ fontWeight: 700 }}>
@@ -196,7 +196,7 @@ export default function TripPlannedRoundsPanel({
                     <div
                       style={{
                         fontSize: "14px",
-                        marginBottom: "6px",
+                        marginBottom: "3px",
                       }}
                     >
                       <strong>{formatPlannedRoundGameLabel(plannedRound)}</strong>

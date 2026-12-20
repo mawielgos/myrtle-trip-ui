@@ -277,6 +277,57 @@ for (const format of strokeCases) {
   });
 }
 
+test("2-Man Low Net: drag golfers through the team holding area and persist the swapped partners", async ({ page, request }) => {
+  const f = await createTeamRound(request, {
+    eventType: "TEAM_TWO_MAN_LOW_NET", format: "TWO_MAN_LOW_NET", name: "2-Man Low Net", teamSize: 2,
+  });
+  const ids = f.cards.map(card => card.playerId);
+  const expected = [[ids[0], ids[3]], [ids[2], ids[1]]];
+  // Keep both team cards and the holding strip in view throughout the native
+  // desktop drag, even after the holding area expands to contain two golfers.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto(`/rounds/${f.roundId}/teams`);
+  const firstTeam = page.getByRole("article", { name: teamNames[0], exact: true });
+  const secondTeam = page.getByRole("article", { name: teamNames[1], exact: true });
+  const hold = page.getByRole("heading", { name: "Unassigned Players" }).locator("xpath=ancestor::section[1]");
+  const golfer = (id: number) => page.getByTestId(`team-player-${id}`);
+  const handle = (id: number) => golfer(id).getByTitle("Drag golfer", { exact: true });
+
+  await expect(firstTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+  // Full teams cannot accept another player directly. Use the holding area
+  // for both players before filling the two available team spots.
+  const holdDrop = hold.getByTestId("team-hold-drop");
+  // A stepped pointer movement gives Chromium actual dragover events as
+  // the pointer passes into the destination rather than a single jump.
+  await handle(ids[1]).dragTo(holdDrop, { steps: 20 });
+  await expect(hold.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+  await handle(ids[3]).dragTo(holdDrop, { steps: 20 });
+  await expect(hold.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
+  await handle(ids[3]).dragTo(firstTeam.getByText("Drop golfer here", { exact: true }), { steps: 20 });
+  await expect(firstTeam.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
+  await handle(ids[1]).dragTo(secondTeam.getByText("Drop golfer here", { exact: true }), { steps: 20 });
+  await expect(secondTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+
+  const [saved] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "PUT" &&
+      new URL(response.url()).pathname === `${f.roundPath}/teams`),
+    page.getByRole("button", { name: "Save Assignments", exact: true }).first().click(),
+  ]);
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await expect(page.getByRole("button", { name: "Saved", exact: true }).first()).toBeDisabled();
+  const verifyPersisted = async () => {
+    const teams = await f.readTeams();
+    expect(teams.map(team => team.players.map(player => player.playerId))).toEqual(expected);
+    expect(teams.map(team => team.players.map(player => player.playerOrder))).toEqual([[1, 2], [1, 2]]);
+    expect((await f.readGroups()).flatMap(group => group.players.map(player => player.playerId))).toEqual(expected.flat());
+  };
+  await verifyPersisted();
+  await page.reload();
+  await expect(firstTeam.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
+  await expect(secondTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+  await verifyPersisted();
+});
+
 test("4-Man One-Two-Three: drag golfers between groups and persist competition teams and tee sheet", async ({ page, request }) => {
   const f = await createTeamRound(request, {
     eventType: "TEAM_ONE_TWO_THREE", format: "ONE_TWO_THREE", name: "One-Two-Three", teamSize: 4,

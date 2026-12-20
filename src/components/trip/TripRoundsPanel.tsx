@@ -140,7 +140,7 @@ export default function TripRoundsPanel({
       {unplayedRounds.length === 0 ? (
         <div style={{ color: "#555" }}>No open rounds left to play.</div>
       ) : (
-        <div style={{ display: "grid", gap: "10px" }}>
+        <div style={{ display: "grid", gap: "7px" }}>
           {unplayedRounds.map((round) => {
             const action = buildRoundAction(round);
             const setupStatus = setupStatuses[round.roundId];
@@ -154,7 +154,7 @@ export default function TripRoundsPanel({
                 style={{
                   border: "1px solid #e6e6e6",
                   borderRadius: "8px",
-                  padding: "12px",
+                  padding: "9px 11px",
                   background: "#fff",
                 }}
               >
@@ -162,19 +162,19 @@ export default function TripRoundsPanel({
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
-                    gap: "12px",
-                    alignItems: "flex-start",
+                    gap: "8px",
+                    alignItems: "center",
                     flexWrap: "wrap",
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: "1 1 520px" }}>
+                  <div style={{ minWidth: 0, flex: "1 1 240px" }}>
                     <div
                       style={{
                         display: "flex",
                         gap: "8px",
                         alignItems: "center",
                         flexWrap: "wrap",
-                        marginBottom: "6px",
+                        marginBottom: "3px",
                       }}
                     >
                       <div style={{ fontWeight: 700 }}>
@@ -207,7 +207,7 @@ export default function TripRoundsPanel({
                     <div
                       style={{
                         fontSize: "14px",
-                        marginBottom: "6px",
+                        marginBottom: "3px",
                       }}
                     >
                       <strong>{formatRoundEventsSummary(round)}</strong>

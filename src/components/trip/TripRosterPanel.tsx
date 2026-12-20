@@ -183,7 +183,7 @@ export default function TripRosterPanel({
   }
 
   return (
-    <div style={sectionStyle}>
+    <div style={sectionStyle} className="gem-roster-panel">
       <div
         style={{
           display: "flex",
@@ -203,23 +203,22 @@ export default function TripRosterPanel({
 
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-            gap: "8px",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "6px",
             width: "100%",
-            maxWidth: "430px",
           }}
         >
           <button
             type="button"
-            style={{ ...buttonStyle, width: "100%" }}
+            style={{ ...buttonStyle, width: "auto" }}
             onClick={() => onNavigate(`/trips/${tripId}/strokes-per-day`)}
           >
             Daily Handicaps
           </button>
           <button
             type="button"
-            style={{ ...buttonStyle, width: "100%" }}
+            style={{ ...buttonStyle, width: "auto" }}
             onClick={() => onNavigate(`/trips/${tripId}/handicap-cards`)}
           >
             Handicap Cards
@@ -227,7 +226,7 @@ export default function TripRosterPanel({
           {tripLocked ? (
             <button
               type="button"
-              style={{ ...buttonStyle, width: "100%", opacity: 0.55, cursor: "not-allowed" }}
+              style={{ ...buttonStyle, width: "auto", opacity: 0.55, cursor: "not-allowed" }}
               disabled
               title="Manual Score History is locked after the event is complete."
             >
@@ -236,7 +235,7 @@ export default function TripRosterPanel({
           ) : (
             <button
               type="button"
-              style={{ ...buttonStyle, width: "100%" }}
+              style={{ ...buttonStyle, width: "auto" }}
               onClick={() => onNavigate(`/trips/${tripId}/manual-score-history`)}
             >
               Manual Score History
@@ -244,7 +243,7 @@ export default function TripRosterPanel({
           )}
           <button
             type="button"
-            style={{ ...buttonStyle, width: "100%" }}
+            style={{ ...buttonStyle, width: "auto" }}
             onClick={() => onNavigate(`/trips/${tripId}/ghin-fixes`)}
           >
             {unresolvedGhinFixCount > 0
@@ -254,7 +253,7 @@ export default function TripRosterPanel({
           {showPlayerMaintenanceButton ? (
             <button
               type="button"
-              style={{ ...buttonStyle, width: "100%" }}
+              style={{ ...buttonStyle, width: "auto" }}
               onClick={() => onNavigate(`/trips/${tripId}/players`)}
             >
               Event Player Maintenance
@@ -263,7 +262,7 @@ export default function TripRosterPanel({
           {onImportPlayers ? (
             <button
               type="button"
-              style={{ ...buttonStyle, width: "100%" }}
+              style={{ ...buttonStyle, width: "auto" }}
               onClick={onImportPlayers}
               disabled={tripLocked}
               title={tripLocked ? "Player imports are locked after the event is complete." : "Import players from a CSV file."}
@@ -378,63 +377,31 @@ export default function TripRosterPanel({
       {players.length === 0 ? (
         <div style={{ color: "#555" }}>No players assigned to this event.</div>
       ) : compact ? (
-        <div
-          style={{
-            border: "1px solid #e5e7eb",
-            borderRadius: "8px",
-            overflowY: "auto",
-            overflowX: "hidden",
-            background: "#fff",
-            maxHeight: "430px",
-          }}
-        >
-          {players.map((player, index) => (
-            <div
-              key={player.playerId}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(0, 1fr) auto",
-                gap: "10px",
-                alignItems: "center",
-                padding: "8px 10px",
-                borderTop: index === 0 ? "none" : "1px solid #edf0f2",
-                background: player.active === false ? "#fafafa" : "#fff",
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {player.displayName}
-                </div>
-                <div style={{ color: "#666", fontSize: "12px", marginTop: "2px" }}>
-                  Index: <strong>{formatHandicapIndex(player.handicapIndex)}</strong>
-                  {player.frozenHandicapIndex != null && usesFrozenIndexMethod ? (
-                    <> · Frozen: <strong>{formatHandicapIndex(player.frozenHandicapIndex)}</strong></>
-                  ) : null}
-                </div>
-              </div>
-              <div
-                style={{
-                  border: isEventUnavailable(player) ? "1px solid #f0c36d" : "1px solid #b8e2c1",
-                  background: isEventUnavailable(player) ? "#fff8e1" : "#edf8f0",
-                  color: isEventUnavailable(player) ? "#8a5a00" : "#1f6b2a",
-                  borderRadius: "999px",
-                  padding: "3px 8px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {player.active === false ? "Inactive" : formatParticipationStatus(player.participationStatus)}
-              </div>
-            </div>
-          ))}
+        <div className="gem-compact-roster-scroll" tabIndex={0} role="region" aria-label="Event roster">
+          <table className="gem-workflow-table gem-compact-roster" aria-label="Event roster">
+            <thead><tr><th scope="col">Player</th><th scope="col">Index</th>
+              {usesFrozenIndexMethod && <th scope="col">Frozen</th>}
+              <th scope="col">Status</th></tr></thead>
+            <tbody>
+              {players.map(player => (
+                <tr key={player.playerId}>
+                  <td><strong>{player.displayName}</strong></td>
+                  <td className="gem-workflow-number">{formatHandicapIndex(player.handicapIndex)}</td>
+                  {usesFrozenIndexMethod && <td className="gem-workflow-number">{formatHandicapIndex(player.frozenHandicapIndex)}</td>}
+                  <td><span className={isEventUnavailable(player) || player.active === false ? "gem-participation-badge gem-participation-inactive" : "gem-participation-badge"}>
+                    {player.active === false ? "Inactive" : formatParticipationStatus(player.participationStatus)}
+                  </span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div
           style={{
             display: "grid",
-            gap: "8px",
-            maxHeight: "620px",
+            gap: "6px",
+            maxHeight: "min(620px, 68vh)",
             overflowY: "auto",
             paddingRight: "6px",
           }}
@@ -448,6 +415,7 @@ export default function TripRosterPanel({
             return (
               <div
                 key={player.playerId}
+                className="gem-roster-edit-card"
                 style={{
                   border: "1px solid #ececec",
                   borderRadius: "6px",
@@ -456,11 +424,9 @@ export default function TripRosterPanel({
                 }}
               >
                 <div
+                  className={usesFrozenIndexMethod ? "gem-roster-edit-row gem-roster-edit-frozen" : "gem-roster-edit-row"}
                   style={{
                     display: "grid",
-                    gridTemplateColumns: usesFrozenIndexMethod
-                      ? "minmax(190px, 1.2fr) minmax(220px, 1fr) minmax(260px, 1.6fr) auto"
-                      : "minmax(190px, 1.2fr) minmax(220px, 1fr) auto",
                     gap: "10px",
                     alignItems: "center",
                   }}
@@ -534,7 +500,7 @@ export default function TripRosterPanel({
                       <div
                         style={{
                           display: "grid",
-                          gridTemplateColumns: "92px minmax(90px, 1fr) 76px",
+                          gridTemplateColumns: "minmax(65px, 1fr) minmax(65px, 1fr) auto",
                           gap: "8px",
                           alignItems: "center",
                         }}
@@ -555,6 +521,7 @@ export default function TripRosterPanel({
                           style={{ ...formInputStyle, height: "32px" }}
                           disabled={savingPlayerId === player.playerId}
                           placeholder="Index"
+                          aria-label={`Frozen Index for ${player.displayName}`}
                         />
                         <button
                           type="button"

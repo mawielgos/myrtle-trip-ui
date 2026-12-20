@@ -253,14 +253,15 @@ export default function TripRoundPlanningBody({
                 <button
                   type="button"
                   onClick={() => toggleExpandedRound(currentRoundKey)}
+                  className="gem-planning-round-toggle"
+                  aria-expanded={isExpanded}
                   style={{
                     width: "100%",
                     border: "none",
-                    background: "#fff",
-                    padding: "12px 14px",
+                    background: isExpanded ? "#e7f0f5" : "#f8fafb",
+                    padding: "10px 12px",
                     cursor: "pointer",
                     display: "grid",
-                    gridTemplateColumns: "42px 150px minmax(280px, 1.5fr) minmax(150px, 0.8fr) minmax(150px, 0.8fr) minmax(140px, 0.7fr) 24px",
                     alignItems: "center",
                     gap: "12px",
                     textAlign: "left",
@@ -274,7 +275,7 @@ export default function TripRoundPlanningBody({
                       width: "30px",
                       height: "30px",
                       borderRadius: "999px",
-                      background: round.format === "TEAM_SCRAMBLE" ? "#6f42c1" : "#198754",
+                      background: "#2d6f9f",
                       color: "#fff",
                       fontWeight: 800,
                     }}
@@ -319,9 +320,9 @@ export default function TripRoundPlanningBody({
                   <div
                     style={{
                       borderTop: "1px solid #e5e7eb",
-                      padding: "14px",
+                      padding: "12px",
                       display: "grid",
-                      gap: "14px",
+                      gap: "10px",
                       background: "#fcfcfc",
                     }}
                   >
@@ -341,7 +342,7 @@ export default function TripRoundPlanningBody({
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "170px minmax(260px, 1.2fr) minmax(260px, 1fr) minmax(260px, 1fr)",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
                         gap: "12px",
                         alignItems: "start",
                       }}
@@ -481,7 +482,7 @@ export default function TripRoundPlanningBody({
                             key={`${event.eventType}-${eventIndex}`}
                             style={{
                               display: "grid",
-                              gridTemplateColumns: "minmax(220px, 1fr) minmax(180px, 260px) auto",
+                              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
                               gap: "10px",
                               alignItems: "end",
                               padding: "10px",

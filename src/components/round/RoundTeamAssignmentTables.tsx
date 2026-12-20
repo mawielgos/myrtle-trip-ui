@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import type {
   RoundTeam,
   RoundTeamPlayer,
@@ -50,7 +50,8 @@ const compactTableStyle: React.CSSProperties = {
 
 const compactTeeSelectStyle: React.CSSProperties = {
   ...formSelectStyle,
-  minWidth: "130px",
+  minWidth: 0,
+  width: "100%",
   height: "32px",
   fontSize: "13px",
 };
@@ -119,6 +120,75 @@ export default function RoundTeamAssignmentTables({
   handleParticipationChange,
   renderTeamExceptionControl,
 }: Props) {
+  const dragged = useRef<{ scorecardId: number; teamId: number | null } | null>(null);
+  const [dropTarget, setDropTarget] = useState<number | "hold" | null>(null);
+  const locked = teamStructureLocked || saving;
+
+  function clearDrag() {
+    dragged.current = null;
+    setDropTarget(null);
+  }
+
+  function startDrag(event: DragEvent<HTMLElement>, player: RoundTeamPlayer, teamId: number | null) {
+    if (locked) {
+      event.preventDefault();
+      return;
+    }
+    dragged.current = { scorecardId: player.scorecardId, teamId };
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(player.scorecardId));
+  }
+
+  function dragHandle() {
+    return !locked && (
+      <span className="gem-team-drag-handle" title="Drag golfer" aria-hidden="true" draggable>⋮⋮</span>
+    );
+  }
+
+  function canDrop(target: RoundTeam | null) {
+    const source = dragged.current;
+    if (locked || !source) return false;
+    if (target === null) {
+      return source.teamId !== null && teams.some(team =>
+        team.roundTeamId === source.teamId &&
+        team.players.some(player => player.scorecardId === source.scorecardId));
+    }
+    return source.teamId === null &&
+      target.players.length < expectedTeamSize &&
+      unassignedPlayers.some(player => player.scorecardId === source.scorecardId);
+  }
+
+  function dragOver(event: DragEvent<HTMLElement>, target: RoundTeam | null) {
+    if (!dragged.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const allowed = canDrop(target);
+    event.dataTransfer.dropEffect = allowed ? "move" : "none";
+    setDropTarget(allowed ? target?.roundTeamId ?? "hold" : null);
+  }
+
+  function drop(event: DragEvent<HTMLElement>, target: RoundTeam | null) {
+    const source = dragged.current;
+    if (!source) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (canDrop(target)) {
+      if (target === null && source.teamId !== null) {
+        removePlayerFromTeam(source.scorecardId, source.teamId);
+      } else if (target) {
+        const player = unassignedPlayers.find((entry) => entry.scorecardId === source.scorecardId);
+        if (player) moveUnassignedPlayerToTeam(player, target.roundTeamId);
+      }
+    }
+    clearDrag();
+  }
+
+  function dragLeave(event: DragEvent<HTMLElement>, target: RoundTeam | null) {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+    const leaving = target?.roundTeamId ?? "hold";
+    setDropTarget(previous => previous === leaving ? null : previous);
+  }
+
   function renderTeeControl(player: RoundTeamPlayer): ReactNode {
     const eligibleTees = getEligibleSortedTeesForPlayer(teeOptions, player);
     const selectedTeeId = getPlayerTeeId(player, defaultRoundTeeId);
@@ -129,6 +199,7 @@ export default function RoundTeamAssignmentTables({
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
         <select
+          aria-label={`Tee for ${player.playerName}`}
           value={selectedTeeIsEligible ? selectedTeeId : ""}
           onChange={(event) =>
             updatePlayerTee(player.scorecardId, Number(event.target.value))
@@ -141,7 +212,7 @@ export default function RoundTeamAssignmentTables({
             tripIsLocked
           }
         >
-          {!selectedTeeIsEligible ? <option value="">Select tee</option> : null}
+          {(!selectedTeeIsEligible || selectedTeeId === "") ? <option value="">Select tee</option> : null}
           {eligibleTees.map((tee) => (
             <option key={tee.roundTeeId} value={tee.roundTeeId}>
               {getTeeDisplayForPlayer(tee, player.gender)}
@@ -162,140 +233,68 @@ export default function RoundTeamAssignmentTables({
     );
   }
 
-  function renderCompactPlayerRow(
-    player: RoundTeamPlayer,
-    team: RoundTeam | null,
-    index: number | null,
-  ): ReactNode {
-    const canMoveUp = team != null && index != null && index > 0;
-    const canMoveDown =
-      team != null && index != null && index < (team.players?.length ?? 0) - 1;
-
+  function renderUnassignedPlayer(player: RoundTeamPlayer): ReactNode {
     return (
-      <tr key={`${team?.roundTeamId ?? "unassigned"}-${player.scorecardId}`}>
-        <td style={tdStyle}>{team ? index! + 1 : "—"}</td>
-        <td style={tdStyle}>
-          <div style={{ fontWeight: 600 }}>{player.playerName}</div>
-          <div style={{ fontSize: "11px", color: "#666" }}>
-            Index: {player.tripIndex == null ? "—" : Number(player.tripIndex).toFixed(1)}
-          </div>
-        </td>
-        <td style={tdStyle}>
-          <div style={{ maxWidth: "170px" }}>{renderTeeControl(player)}</div>
-        </td>
-        <td style={tdStyle}>
-          {team ? (
-            <div style={assignmentButtonWrapStyle}>
-              <button
-                type="button"
-                style={
-                  teamStructureLocked || !canMoveUp
-                    ? disabledSmallButtonStyle
-                    : smallButtonStyle
-                }
-                onClick={() =>
-                  movePlayerWithinTeam(team.roundTeamId, player.scorecardId, "up")
-                }
-                disabled={teamStructureLocked || !canMoveUp}
-              >
-                Up
-              </button>
-              <button
-                type="button"
-                style={
-                  teamStructureLocked || !canMoveDown
-                    ? disabledSmallButtonStyle
-                    : smallButtonStyle
-                }
-                onClick={() =>
-                  movePlayerWithinTeam(team.roundTeamId, player.scorecardId, "down")
-                }
-                disabled={teamStructureLocked || !canMoveDown}
-              >
-                Down
-              </button>
-              <button
-                type="button"
-                style={teamStructureLocked ? disabledSmallButtonStyle : smallButtonStyle}
-                onClick={() => removePlayerFromTeam(player.scorecardId, team.roundTeamId)}
-                disabled={teamStructureLocked}
-              >
-                Remove
-              </button>
-            </div>
-          ) : (
-            <div style={assignmentButtonWrapStyle}>
-              {teams.map((targetTeam) => {
-                const teamIsFull = targetTeam.players.length >= expectedTeamSize;
-                return (
-                  <button
-                    key={targetTeam.roundTeamId}
-                    type="button"
-                    style={
-                      teamStructureLocked || teamIsFull
-                        ? disabledSmallButtonStyle
-                        : smallButtonStyle
-                    }
-                    onClick={() =>
-                      moveUnassignedPlayerToTeam(player, targetTeam.roundTeamId)
-                    }
-                    disabled={teamStructureLocked || teamIsFull}
-                    title={teamIsFull ? `${targetTeam.teamName} is full` : undefined}
-                  >
-                    {targetTeam.teamName}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                style={teamStructureLocked ? disabledSmallButtonStyle : smallButtonStyle}
-                onClick={() => void handleParticipationChange(player, "NO_SHOW")}
-                disabled={teamStructureLocked || saving}
-                title="Player did not show up for this round"
-              >
-                No-Show
-              </button>
-              <button
-                type="button"
-                style={teamStructureLocked ? disabledSmallButtonStyle : smallButtonStyle}
-                onClick={() => void handleParticipationChange(player, "WITHDRAWN")}
-                disabled={teamStructureLocked || saving}
-                title="Player withdrew/cancelled for this round"
-              >
-                Withdraw
-              </button>
-            </div>
-          )}
-        </td>
-      </tr>
+      <div key={player.scorecardId} className="gem-team-player gem-team-unassigned-player" data-testid={`team-player-${player.playerId}`}>
+        <div className="gem-team-player-name" draggable={!locked}
+          onDragStart={event => startDrag(event, player, null)}
+          onDragEnd={clearDrag}>
+          {dragHandle()}
+          <strong>{player.playerName}</strong>
+          <span className="gem-team-index">{player.tripIndex == null ? "—" : Number(player.tripIndex).toFixed(1)}</span>
+        </div>
+        {renderTeeControl(player)}
+        <select
+          aria-label={`Assign ${player.playerName} to team`}
+          style={compactTeeSelectStyle}
+          value=""
+          disabled={locked}
+          onChange={(event) => {
+            const target = teams.find((team) => team.roundTeamId === Number(event.target.value));
+            if (!locked && target && target.players.length < expectedTeamSize) {
+              moveUnassignedPlayerToTeam(player, target.roundTeamId);
+            }
+          }}
+        >
+          <option value="">Assign to team...</option>
+          {sortTeams(teams).map((team) => (
+            <option key={team.roundTeamId} value={team.roundTeamId} disabled={team.players.length >= expectedTeamSize}>
+              {team.teamName}{team.players.length >= expectedTeamSize ? " (full)" : ""}
+            </option>
+          ))}
+        </select>
+        <div style={assignmentButtonWrapStyle}>
+          <button type="button" style={locked ? disabledSmallButtonStyle : smallButtonStyle}
+            onClick={() => void handleParticipationChange(player, "NO_SHOW")} disabled={locked}
+            title="Player did not show up for this round">No-Show</button>
+          <button type="button" style={locked ? disabledSmallButtonStyle : smallButtonStyle}
+            onClick={() => void handleParticipationChange(player, "WITHDRAWN")} disabled={locked}
+            title="Player withdrew/cancelled for this round">Withdraw</button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <div style={{ display: "grid", gap: "16px" }}>
-      <section style={compactSectionStyle}>
-        <h2 style={{ marginTop: 0, marginBottom: "8px" }}>Unassigned Players</h2>
-        <div style={{ color: "#666", fontSize: "13px", marginBottom: "10px" }}>
-          Assign players with the team buttons. If a player cancelled or is a
-          no-show for this round, mark them unavailable so readiness ignores them.
+    <div className="gem-team-workspace">
+      <section style={sectionStyle}
+        className={`gem-team-hold ${dropTarget === "hold" ? "gem-team-drop-active" : ""}`}
+        onDragEnter={(event) => dragOver(event, null)}
+        onDragOver={(event) => dragOver(event, null)}
+        onDragLeave={(event) => dragLeave(event, null)}
+        onDrop={(event) => drop(event, null)}
+      >
+        <div className="gem-team-section-heading">
+          <h2>Unassigned Players</h2>
+          <span className="gem-team-capacity">{unassignedPlayers.length}</span>
         </div>
-
-        {unassignedPlayers.length === 0 ? (
-          <div style={mutedTextStyle}>No unassigned players.</div>
-        ) : (
-          <table style={compactTableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Order</th>
-                <th style={thStyle}>Player</th>
-                <th style={thStyle}>Tee</th>
-                <th style={thStyle}>Assign To</th>
-              </tr>
-            </thead>
-            <tbody>
-              {unassignedPlayers.map((player) => renderCompactPlayerRow(player, null, null))}
-            </tbody>
-          </table>
+        {(!locked || unassignedPlayers.length === 0) && (
+          <div className="gem-team-empty" data-testid="team-hold-drop">
+            {locked ? "No unassigned players." : "Drop golfers here to hold"}
+          </div>
+        )}
+        {unassignedPlayers.length > 0 && (
+          <div className="gem-team-unassigned-grid">{unassignedPlayers.map(renderUnassignedPlayer)}</div>
         )}
       </section>
 
@@ -343,108 +342,61 @@ export default function RoundTeamAssignmentTables({
         </section>
       ) : null}
 
-      <section style={compactSectionStyle}>
-        <h2 style={{ marginTop: 0, marginBottom: "8px" }}>Teams</h2>
-        <div style={{ color: "#666", fontSize: "13px", marginBottom: "10px" }}>
-          Compact assignment grid for larger trips. Use Up/Down to reorder within
-          a team, Remove to move a player back to Unassigned, and Save when finished.
+      <section className="gem-team-board">
+        <div className="gem-team-section-heading">
+          <h2>Teams</h2>
+          <span className="gem-team-capacity">{teams.length} teams</span>
         </div>
-
+        {!locked && <p className="gem-team-help">Drag golfers through Unassigned Players to change teams, or use the assignment and reorder controls. Save when finished.</p>}
         {teams.length === 0 ? (
           <div style={mutedTextStyle}>No teams found.</div>
         ) : (
-          <table style={compactTableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Team</th>
-                <th style={thStyle}>Order</th>
-                <th style={thStyle}>Player</th>
-                <th style={thStyle}>Tee</th>
-                <th style={thStyle}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortTeams(teams).flatMap((team) => {
-                const sortedPlayers = sortPlayers(team.players);
-                if (sortedPlayers.length === 0) {
-                  return [
-                    <tr key={`${team.roundTeamId}-empty`}>
-                      <td style={tdStyle}>
-                        <strong>{team.teamName}</strong>
-                        <div style={{ color: "#666", fontSize: "11px" }}>
-                          0/{expectedTeamSize} players
-                        </div>
-                      </td>
-                      <td style={tdStyle}>—</td>
-                      <td style={tdStyle} colSpan={3}>No players assigned.</td>
-                    </tr>,
-                  ];
-                }
-
-                return sortedPlayers.map((player, index) => (
-                  <tr key={`${team.roundTeamId}-${player.scorecardId}`}>
-                    {index === 0 ? (
-                      <td style={tdStyle} rowSpan={sortedPlayers.length}>
-                        <strong>{team.teamName}</strong>
-                        <div
-                          style={{
-                            color: team.players.length > expectedTeamSize ? "#b91c1c" : "#666",
-                            fontSize: "11px",
-                            fontWeight: team.players.length > expectedTeamSize ? 700 : 400,
-                          }}
-                        >
-                          {team.players.length}/{expectedTeamSize} players
-                        </div>
-                        {renderTeamExceptionControl(team)}
-                      </td>
-                    ) : null}
-                    <td style={tdStyle}>{index + 1}</td>
-                    <td style={tdStyle}>
-                      <div style={{ fontWeight: 600 }}>{player.playerName}</div>
-                      <div style={{ fontSize: "11px", color: "#666" }}>
-                        Index: {player.tripIndex == null ? "—" : Number(player.tripIndex).toFixed(1)}
+          <div className="gem-team-grid">
+            {sortTeams(teams).map((team) => {
+              const sortedPlayers = sortPlayers(team.players);
+              const capacityClass = sortedPlayers.length === expectedTeamSize ? "gem-team-full" : sortedPlayers.length > expectedTeamSize ? "gem-team-overfull" : "gem-team-short";
+              return (
+                <article key={team.roundTeamId} aria-label={team.teamName}
+                  className={`gem-team-card ${dropTarget === team.roundTeamId ? "gem-team-drop-active" : ""}`}
+                  onDragEnter={(event) => dragOver(event, team)}
+                  onDragOver={(event) => dragOver(event, team)}
+                  onDragLeave={(event) => dragLeave(event, team)}
+                  onDrop={(event) => drop(event, team)}
+                >
+                  <header className="gem-team-card-header">
+                    <strong>{team.teamName}</strong>
+                    <span className={`gem-team-capacity ${capacityClass}`}>{sortedPlayers.length}/{expectedTeamSize}</span>
+                  </header>
+                  {sortedPlayers.map((player, index) => (
+                    <div className="gem-team-player" key={player.scorecardId} data-testid={`team-player-${player.playerId}`}>
+                      <div className="gem-team-player-name" draggable={!locked}
+                        onDragStart={event => startDrag(event, player, team.roundTeamId)}
+                        onDragEnd={clearDrag}>
+                        {dragHandle()}
+                        <span className="gem-team-index">{index + 1}</span>
+                        <strong>{player.playerName}</strong>
+                        <span className="gem-team-index">{player.tripIndex == null ? "—" : Number(player.tripIndex).toFixed(1)}</span>
                       </div>
-                    </td>
-                    <td style={tdStyle}>
-                      <div style={{ maxWidth: "170px" }}>{renderTeeControl(player)}</div>
-                    </td>
-                    <td style={tdStyle}>
+                      {renderTeeControl(player)}
                       <div style={assignmentButtonWrapStyle}>
-                        <button
-                          type="button"
-                          style={teamStructureLocked || index === 0 ? disabledSmallButtonStyle : smallButtonStyle}
+                        <button type="button" style={locked || index === 0 ? disabledSmallButtonStyle : smallButtonStyle}
                           onClick={() => movePlayerWithinTeam(team.roundTeamId, player.scorecardId, "up")}
-                          disabled={teamStructureLocked || index === 0}
-                        >
-                          Up
-                        </button>
-                        <button
-                          type="button"
-                          style={
-                            teamStructureLocked || index === sortedPlayers.length - 1
-                              ? disabledSmallButtonStyle
-                              : smallButtonStyle
-                          }
+                          disabled={locked || index === 0}>Up</button>
+                        <button type="button" style={locked || index === sortedPlayers.length - 1 ? disabledSmallButtonStyle : smallButtonStyle}
                           onClick={() => movePlayerWithinTeam(team.roundTeamId, player.scorecardId, "down")}
-                          disabled={teamStructureLocked || index === sortedPlayers.length - 1}
-                        >
-                          Down
-                        </button>
-                        <button
-                          type="button"
-                          style={teamStructureLocked ? disabledSmallButtonStyle : smallButtonStyle}
+                          disabled={locked || index === sortedPlayers.length - 1}>Down</button>
+                        <button type="button" style={locked ? disabledSmallButtonStyle : smallButtonStyle}
                           onClick={() => removePlayerFromTeam(player.scorecardId, team.roundTeamId)}
-                          disabled={teamStructureLocked}
-                        >
-                          Remove
-                        </button>
+                          disabled={locked}>Remove</button>
                       </div>
-                    </td>
-                  </tr>
-                ));
-              })}
-            </tbody>
-          </table>
+                    </div>
+                  ))}
+                  {sortedPlayers.length < expectedTeamSize && <div className="gem-team-empty">{locked ? "Unfilled team spots" : "Drop golfer here"}</div>}
+                  {sortedPlayers.length > 0 && <div className="gem-team-exception">{renderTeamExceptionControl(team)}</div>}
+                </article>
+              );
+            })}
+          </div>
         )}
       </section>
     </div>
