@@ -66,12 +66,13 @@ export function useRoundGroupsPageData({
     setHydrationRevision((current) => current + 1);
   }, []);
 
-  const reloadPageState = useCallback(async (): Promise<void> => {
+  const reloadPageState = useCallback(async (validate?: (response: RoundSetupStatusResponse) => void): Promise<void> => {
     if (!roundId) {
       return;
     }
 
     const response = await getRoundSetupStatus(Number(roundId));
+    validate?.(response);
     hydrate(response);
   }, [hydrate, roundId]);
 

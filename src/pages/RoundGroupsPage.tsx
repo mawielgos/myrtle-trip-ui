@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   buttonStyle,
@@ -14,6 +14,7 @@ import PageHeader from "../components/common/PageHeader";
 import TripDetailButton from "../components/common/TripDetailButton";
 import WorkflowBackButton from "../components/common/WorkflowBackButton";
 import { useUnsavedChangesWarning } from "../hooks/useUnsavedChangesWarning";
+import { useAppDialog } from "../components/common/AppDialog";
 import { useRoundGroupsPageData } from "./useRoundGroupsPageData";
 import { useRoundGroupsCommands } from "./useRoundGroupsCommands";
 import { useRoundGroupsInteractions } from "./useRoundGroupsInteractions";
@@ -63,8 +64,6 @@ export default function RoundGroupsPage() {
     setGroups,
     allRoundPlayers,
     setAllRoundPlayers,
-    readiness,
-    roundFormat,
     defaultRoundTeeId,
     menDefaultRoundTeeId,
     womenDefaultRoundTeeId,
@@ -81,7 +80,7 @@ export default function RoundGroupsPage() {
     totalAssignedPlayers,
     totalPlayers,
     totalUnavailablePlayers,
-    handleSuggestScrambleGroups,
+    handleSuggestGroups,
   } = interactions;
 
   const assignmentComplete =
@@ -99,8 +98,9 @@ export default function RoundGroupsPage() {
     setError,
     setSuccessMessage,
   });
-  const { saving, handleSave } = commands;
-  const continueDisabled = !readOnly && (!assignmentComplete || saving);
+  const { saving, handleSave, handleRevert } = commands;
+  const { confirmDialog } = useAppDialog();
+  const continueDisabled = saving || (!readOnly && !assignmentComplete);
   const continueDisabledReason = !assignmentComplete
     ? "Assign every player to a group before continuing."
     : saving
@@ -117,10 +117,34 @@ export default function RoundGroupsPage() {
       }
     : buttonStyle;
 
-  const confirmIfNeeded = useUnsavedChangesWarning(
+  const confirmUnsaved = useUnsavedChangesWarning(
     dirty && !saving,
     "You have unsaved group or tee-selection changes. Leave without saving?",
   );
+
+  // Disable the main navigation while a save or participation update is in flight.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("golf-trip-app-busy-change", { detail: { busy: saving } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent("golf-trip-app-busy-change", { detail: { busy: false } }));
+    };
+  }, [saving]);
+
+  async function confirmIfNeeded(): Promise<boolean> {
+    return !saving && await confirmUnsaved();
+  }
+
+  async function suggestGroups(): Promise<void> {
+    if (saving || readOnly) return;
+    if (totalAssignedPlayers > 0 && !(await confirmDialog({
+      title: "Suggest New Groups",
+      message: "Replace the current assignments with groups balanced by Handicap Index? You can adjust the result or revert before saving.",
+      severity: "warning",
+      confirmText: "Suggest Groups",
+      cancelText: "Cancel",
+    }))) return;
+    handleSuggestGroups();
+  }
 
   async function navigateIfClean(path: string): Promise<void> {
     if (!(await confirmIfNeeded())) {
@@ -131,7 +155,7 @@ export default function RoundGroupsPage() {
   }
 
   async function handleContinue(): Promise<void> {
-    if (!roundId) {
+    if (!roundId || saving) {
       return;
     }
 
@@ -173,8 +197,15 @@ export default function RoundGroupsPage() {
     <div style={pageContainerMediumStyle}>
       <PageHeader
         title="Round Groups"
+        className="gem-round-groups-header"
         subtitle={
           <>
+            {roundStatus && (
+              <div style={{ marginBottom: "6px", fontWeight: 600, color: "#38576b" }}>
+                {roundStatus.roundNumber != null ? `Round ${roundStatus.roundNumber} · ` : ""}
+                {roundStatus.courseName} · {roundStatus.roundDate}
+              </div>
+            )}
             <div>
               Assigned: {totalAssignedPlayers} • Unassigned:{" "}
               {unassignedPlayers.length} • Total Active: {totalPlayers}
@@ -197,6 +228,7 @@ export default function RoundGroupsPage() {
               <TripDetailButton
                 tripId={roundStatus.tripId}
                 onBeforeNavigate={confirmIfNeeded}
+                disabled={saving}
               />
             ) : null}
 
@@ -204,6 +236,7 @@ export default function RoundGroupsPage() {
               label="Round Setup"
               to={`/rounds/${roundId}`}
               onBeforeNavigate={confirmIfNeeded}
+              disabled={saving}
             />
 
             <button
@@ -212,6 +245,7 @@ export default function RoundGroupsPage() {
               onClick={() =>
                 void navigateIfClean(`/rounds/${roundId}/tee-sheet`)
               }
+              disabled={saving}
             >
               Tee Sheet
             </button>
@@ -256,15 +290,26 @@ export default function RoundGroupsPage() {
               </button>
             )}
 
-            {isScrambleRound(readiness, roundFormat) && !readOnly ? (
+            {!readOnly && !teamsStepRequired ? (
               <button
                 type="button"
                 style={buttonStyle}
-                onClick={handleSuggestScrambleGroups}
-                disabled={saving || allRoundPlayers.length === 0}
-                title="Suggest balanced scramble teams by current index using serpentine seeding"
+                onClick={() => void suggestGroups()}
+                disabled={saving || totalPlayers === 0 || groups.length === 0}
+                title="Suggest balanced groups by current index using serpentine seeding"
               >
-                Suggest Teams
+                {isScrambleRound(readiness, roundFormat) ? "Suggest Teams" : "Suggest Groups"}
+              </button>
+            ) : null}
+
+            {!readOnly ? (
+              <button
+                type="button"
+                style={buttonStyle}
+                onClick={() => void handleRevert()}
+                disabled={saving || !dirty}
+              >
+                Revert
               </button>
             ) : null}
 
@@ -287,6 +332,8 @@ export default function RoundGroupsPage() {
         currentStep="groups"
         format={roundFormat}
         finalized={roundStatus?.finalized === true}
+        onBeforeNavigate={confirmIfNeeded}
+        navigationDisabled={saving}
       />
 
       {readOnlyReason ? (

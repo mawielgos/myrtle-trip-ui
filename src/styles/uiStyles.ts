@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
 
-export const borderColor = "#d5d9de";
-export const strongBorderColor = "#c7ccd1";
-export const subtleBorderColor = "#e6e8eb";
+export const borderColor = "#dce2e6";
+export const strongBorderColor = "#cbd6dd";
+export const subtleBorderColor = "#e8edf0";
 export const sectionBackground = "#fff";
-export const subtleBackground = "#fafafa";
-export const primaryActionColor = "#245f3d";
-export const primaryActionHoverColor = "#1d4f32";
+export const subtleBackground = "#f7f9fa";
+export const primaryActionColor = "#2d6f9f";
+export const primaryActionHoverColor = "#255f88";
 export const dangerActionColor = "#a33a2a";
 
 export const pageContainerStyle: CSSProperties = {
@@ -35,7 +35,7 @@ export const sectionStyle: CSSProperties = {
   background: sectionBackground,
   width: "100%",
   boxSizing: "border-box",
-  boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)",
+  boxShadow: "0 4px 16px rgba(20, 43, 61, 0.06)",
 };
 
 export const cardStyle: CSSProperties = {
@@ -87,7 +87,7 @@ export const inputStyle: CSSProperties = {
   border: `1px solid ${strongBorderColor}`,
   borderRadius: "6px",
   background: "#fff",
-  color: "#222",
+  color: "#24313b",
   fontFamily: "inherit",
   appearance: "textfield",
   MozAppearance: "textfield" as any,
@@ -104,7 +104,7 @@ export const selectStyle: CSSProperties = {
   border: `1px solid ${strongBorderColor}`,
   borderRadius: "6px",
   background: "#fff",
-  color: "#222",
+  color: "#24313b",
   fontFamily: "inherit",
 };
 
@@ -143,7 +143,7 @@ export const buttonStyle: CSSProperties = {
   border: `1px solid ${strongBorderColor}`,
   borderRadius: "7px",
   background: "#fff",
-  color: "#222",
+  color: "#24313b",
   cursor: "pointer",
   fontFamily: "inherit",
   fontWeight: 600,
@@ -247,7 +247,7 @@ export const appTableStyle: CSSProperties = {
   fontSize: "14px",
   lineHeight: 1.3,
   fontFamily: "inherit",
-  color: "#222",
+  color: "#24313b",
 };
 
 export const appTableHeaderCellStyle: CSSProperties = {
@@ -257,7 +257,7 @@ export const appTableHeaderCellStyle: CSSProperties = {
   fontSize: "14px",
   lineHeight: 1.25,
   fontWeight: 700,
-  color: "#222",
+  color: "#24313b",
   whiteSpace: "nowrap",
 };
 
@@ -267,7 +267,7 @@ export const appTableCellStyle: CSSProperties = {
   fontSize: "14px",
   lineHeight: 1.3,
   verticalAlign: "top",
-  color: "#222",
+  color: "#24313b",
 };
 
 export const appTableNameCellStyle: CSSProperties = {
@@ -284,7 +284,7 @@ export const appTableNumericCellStyle: CSSProperties = {
 };
 
 export function appTableRowBackground(rowIndex: number): string {
-  return rowIndex % 2 === 0 ? "#fff" : "#fafafa";
+  return rowIndex % 2 === 0 ? "#fff" : "#f7f9fa";
 }
 
 export const pageHeaderStyle: CSSProperties = {
@@ -305,9 +305,9 @@ export const pageTitleStyle: CSSProperties = {
   margin: 0,
   fontSize: "28px",
   lineHeight: 1.15,
-  fontWeight: 800,
-  letterSpacing: "-0.01em",
-  color: "#222",
+  fontWeight: 750,
+  letterSpacing: "-0.015em",
+  color: "#18324a",
 };
 
 export const pageSubtitleStyle: CSSProperties = {

@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { useAppDialog } from "../components/common/AppDialog";
 import { saveRoundGroups } from "../api/roundGroupApi";
 import { updateRoundScorecardParticipation } from "../api/roundApi";
 import type {
   RoundGroupSaveRequest,
+  RoundGroupPageResponse,
+  RoundSetupStatusResponse,
   RoundPlayerStatusResponse,
 } from "../types/round";
 import { getBackendErrorMessage, type UiGroup, type UiPlayer } from "./roundGroupsLogic";
@@ -16,7 +19,7 @@ type UseRoundGroupsCommandsArgs = {
   dirty: boolean;
   readOnly: boolean;
   readOnlyReason: string | null;
-  reloadPageState: () => Promise<void>;
+  reloadPageState: (validate?: (response: RoundSetupStatusResponse) => void) => Promise<void>;
   setError: (message: string | null) => void;
   setSuccessMessage: (message: string | null) => void;
 };
@@ -33,12 +36,13 @@ export function useRoundGroupsCommands({
   setSuccessMessage,
 }: UseRoundGroupsCommandsArgs) {
   const [saving, setSaving] = useState(false);
+  const { confirmDialog } = useAppDialog();
 
   async function handleParticipationChange(
     player: UiPlayer | RoundPlayerStatusResponse,
     participationStatus: ParticipationStatus,
   ): Promise<void> {
-    if (!roundId) {
+    if (!roundId || saving || readOnly) {
       return;
     }
 
@@ -49,6 +53,7 @@ export function useRoundGroupsCommands({
     }
 
     try {
+      setSaving(true);
       setError(null);
       setSuccessMessage(null);
       await updateRoundScorecardParticipation(
@@ -66,11 +71,13 @@ export function useRoundGroupsCommands({
     } catch (err) {
       setError(getBackendErrorMessage(err, "Failed to update player availability."));
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSave(showSuccessMessage = true): Promise<boolean> {
-    if (!roundId) {
+    if (!roundId || saving) {
       return false;
     }
 
@@ -103,8 +110,18 @@ export function useRoundGroupsCommands({
         })),
       };
 
-      await saveRoundGroups(Number(roundId), payload);
-      await reloadPageState();
+      const savedGroups = await saveRoundGroups(Number(roundId), payload);
+      const expected = assignments.map(item => `${item.groupNumber}:${item.seatOrder}:${item.playerId}`).sort();
+      const verifyAssignments = (result: RoundGroupPageResponse) => {
+        const actual = result.groups.flatMap(group => group.players.map(player =>
+          `${group.groupNumber}:${player.seatOrder}:${player.playerId}`)).sort();
+        if (expected.length !== actual.length || expected.some((item, index) => item !== actual[index])) {
+          throw new Error("The server returned different group assignments. Your changes are still in the editor; do not continue to scoring until the groups are saved.");
+        }
+      };
+      verifyAssignments(savedGroups);
+      // Verify the same read model used by the Tee Sheet before clearing dirty state.
+      await reloadPageState(response => verifyAssignments(response.groups));
 
       if (showSuccessMessage) {
         setSuccessMessage("Group assignments and tee selections saved.");
@@ -124,8 +141,30 @@ export function useRoundGroupsCommands({
     }
   }
 
+  async function handleRevert(): Promise<void> {
+    if (!roundId || saving || readOnly || !dirty) return;
+    const confirmed = await confirmDialog({
+      title: "Revert Group Changes",
+      message: "Discard unsaved group assignments, tee selections and tee times? The last saved setup will be restored.",
+      severity: "warning",
+      confirmText: "Revert",
+      cancelText: "Cancel",
+    });
+    if (!confirmed) return;
+    try {
+      setSaving(true);
+      setError(null);
+      await reloadPageState();
+    } catch (err) {
+      setError(getBackendErrorMessage(err, "Unable to reload the saved groups."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return {
     saving,
+    handleRevert,
     handleParticipationChange,
     handleSave,
   };

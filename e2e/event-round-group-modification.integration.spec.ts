@@ -153,14 +153,13 @@ test("remove and restore a round group assignment with persistence checks", asyn
   await expect(page.getByRole("heading", { name: "Round Groups" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Unassigned Players" })).toBeVisible();
   await expect(page.getByText(playerName).first()).toBeVisible();
-  // Use the per-player assignment button in the Unassigned Players section.
-  // The button is only rendered after the backend returns the round groups.
+  // Use the accessible Move to group selector in the Hold Area.
   const unassignedHeading = page.getByRole("heading", { name: "Unassigned Players" });
   await expect(unassignedHeading).toBeVisible();
   const unassignedSection = unassignedHeading.locator("xpath=ancestor::section[1]");
   const playerRowInUnassigned = unassignedSection.getByRole("row").filter({ hasText: playerName });
   await expect(playerRowInUnassigned).toHaveCount(1);
-  await playerRowInUnassigned.getByRole("button", { name: "Group 1", exact: true }).click();
+  await playerRowInUnassigned.getByRole("combobox", { name: "Move to group", exact: true }).selectOption("1");
   await expect(page.getByRole("button", { name: "Save Groups", exact: true }).first()).toBeEnabled();
   await page.getByRole("button", { name: "Save Groups", exact: true }).first().click();
   // The success banner is not a reliable persistence assertion across UI refreshes.
@@ -188,15 +187,14 @@ test("remove and restore a round group assignment with persistence checks", asyn
     group.groupNumber === 1 && group.players.some(player => player.playerId === playerId)
   )).toBe(true);
 
-  // Modification workflow: remove the player from the group using the Groups
-  // table, then save. A removed player should reappear in Unassigned Players.
+  // Modification workflow: drag the golfer from the group card back to the Hold Area, then save. A removed player should reappear in Unassigned Players.
   // There is intentionally just one group for a one-player event, so the test
   // exercises removal/reassignment rather than assuming Group 2 exists.
   const groupsHeading = page.getByRole("heading", { name: "Groups", exact: true });
   const groupsSection = groupsHeading.locator("xpath=ancestor::section[1]");
   const assignedRow = groupsSection.getByRole("row").filter({ hasText: playerName });
   await expect(assignedRow).toHaveCount(1);
-  await assignedRow.getByRole("button", { name: "Remove", exact: true }).click();
+  await assignedRow.getByTitle("Drag golfer", { exact: true }).dragTo(unassignedSection);
   await expect(unassignedSection.getByRole("row").filter({ hasText: playerName })).toHaveCount(1);
   await page.getByRole("button", { name: "Save Groups", exact: true }).first().click();
   await expect.poll(async () =>
@@ -211,7 +209,7 @@ test("remove and restore a round group assignment with persistence checks", asyn
   await expect(restoredUnassignedRow).toHaveCount(1);
 
   // Reassign and save again; verify both backend and UI after another reload.
-  await restoredUnassignedRow.getByRole("button", { name: "Group 1", exact: true }).click();
+  await restoredUnassignedRow.getByRole("combobox", { name: "Move to group", exact: true }).selectOption("1");
   await page.getByRole("button", { name: "Save Groups", exact: true }).first().click();
   await expect.poll(async () =>
     (await readGroups()).groups.some(group =>

@@ -277,6 +277,63 @@ for (const format of strokeCases) {
   });
 }
 
+test("4-Man One-Two-Three: drag golfers between groups and persist competition teams and tee sheet", async ({ page, request }) => {
+  const f = await createTeamRound(request, {
+    eventType: "TEAM_ONE_TWO_THREE", format: "ONE_TWO_THREE", name: "One-Two-Three", teamSize: 4,
+  });
+  const ids = f.cards.map(card => card.playerId);
+  const expected = [[ids[0], ids[1], ids[2], ids[7]], [ids[4], ids[5], ids[6], ids[3]]];
+  await page.goto(`/rounds/${f.roundId}/groups`);
+  const firstGroup = page.getByRole("article", { name: "Group 1", exact: true });
+  const secondGroup = page.getByRole("article", { name: "Group 2", exact: true });
+  const hold = page.getByRole("heading", { name: "Unassigned Players" }).locator("xpath=ancestor::section[1]");
+  const golfer = (id: number) => page.getByTestId(`group-player-${id}`);
+  const handle = (id: number) => golfer(id).getByTitle("Drag golfer", { exact: true });
+
+  // Save logistics with the swap, as on a previously organized tee sheet.
+  await firstGroup.locator('input[type="time"]').fill("11:00");
+  await secondGroup.locator('input[type="time"]').fill("11:10");
+  await handle(ids[3]).dragTo(hold);
+  await expect(hold.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+  await handle(ids[7]).dragTo(firstGroup.getByText("Drop golfer here").first());
+  await expect(firstGroup.getByTestId(`group-player-${ids[7]}`)).toBeVisible();
+  await handle(ids[3]).dragTo(secondGroup.getByText("Drop golfer here").first());
+  await expect(secondGroup.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+
+  const [saved] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "PUT" &&
+      new URL(response.url()).pathname === `${f.roundPath}/groups`),
+    page.getByRole("button", { name: "Save Groups", exact: true }).first().click(),
+  ]);
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+
+  const verifyPersisted = async () => {
+    const groups = await f.readGroups();
+    expect(groups.map(group => group.players.map(player => player.playerId))).toEqual(expected);
+    expect(groups.map(group => group.players.map(player => player.seatOrder))).toEqual([[1, 2, 3, 4], [1, 2, 3, 4]]);
+    expect(groups.map(group => group.teeTime?.slice(0, 5))).toEqual(["11:00", "11:10"]);
+    const teams = await f.readTeams();
+    expect(teams.map(team => team.roundTeamId)).toEqual(f.teams.map(team => team.roundTeamId));
+    expect(teams.map(team => team.teamName)).toEqual(teamNames);
+    expect(teams.map(team => team.players.map(player => player.playerId))).toEqual(expected);
+  };
+  await verifyPersisted();
+  await page.reload();
+  await expect(firstGroup.getByTestId(`group-player-${ids[7]}`)).toBeVisible();
+  await expect(secondGroup.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+
+  await page.getByRole("button", { name: "Tee Sheet", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Tee Sheet" })).toBeVisible();
+  const cards = page.locator(".tee-sheet-card");
+  for (const [index, members] of expected.entries()) {
+    await expect(cards.nth(index).locator("tbody tr td:first-child")).toHaveText(
+      members.map(id => f.cards.find(card => card.playerId === id)!.playerName),
+    );
+  }
+  await verifyPersisted();
+});
+
 const scramble = (size: number): TeamFormat => ({
   eventType: "TEAM_SCRAMBLE", format: "TEAM_SCRAMBLE", name: `${size}-Man Scramble`, teamSize: size,
 });

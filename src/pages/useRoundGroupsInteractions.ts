@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { moveGroupToAdjacentSlot, placeGroupPlayer } from "./roundGroupBuilderLogic";
 import type {
   RoundPlayerStatusResponse,
-  RoundReadinessResponse,
   RoundTeeOption,
 } from "../types/round";
 import {
@@ -11,10 +11,8 @@ import {
   getPlayerRoundTeeId,
   getTeeLabel,
   isActiveRoundPlayer,
-  isScrambleRound,
   normalizeGender,
   parsePositiveInteger,
-  sortPlayers,
   teeIsEligibleForPlayer,
   type UiGroup,
   type UiPlayer,
@@ -26,8 +24,6 @@ type UseRoundGroupsInteractionsArgs = {
   setGroups: Dispatch<SetStateAction<UiGroup[]>>;
   allRoundPlayers: RoundPlayerStatusResponse[];
   setAllRoundPlayers: Dispatch<SetStateAction<RoundPlayerStatusResponse[]>>;
-  readiness: RoundReadinessResponse | null;
-  roundFormat: string | null;
   defaultRoundTeeId: number | null;
   menDefaultRoundTeeId: number | null;
   womenDefaultRoundTeeId: number | null;
@@ -43,8 +39,6 @@ export function useRoundGroupsInteractions({
   setGroups,
   allRoundPlayers,
   setAllRoundPlayers,
-  readiness,
-  roundFormat,
   defaultRoundTeeId,
   menDefaultRoundTeeId,
   womenDefaultRoundTeeId,
@@ -152,57 +146,33 @@ export function useRoundGroupsInteractions({
     );
   }
 
-  function movePlayerToGroup(player: UiPlayer, targetGroupNumber: number): void {
+  function movePlayerToGroup(player: UiPlayer, targetGroupNumber: number, targetIndex?: number): void {
     if (readOnly) {
       setError(readOnlyReason ?? "Groups are view-only for this round.");
       return;
     }
 
-    markDirty();
-    setGroups((currentGroups) => {
-      const targetGroup = currentGroups.find(
-        (group) => group.groupNumber === targetGroupNumber,
-      );
-      if (!targetGroup) {
-        return currentGroups;
-      }
-      if (targetGroup.players.length >= 4) {
-        setError(`Group ${targetGroupNumber} already has 4 players.`);
-        return currentGroups;
-      }
+    const result = placeGroupPlayer(groups, player, targetGroupNumber, defaultRoundTeeId, targetIndex);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    if (result.groups !== groups) {
+      setGroups(result.groups);
+      markDirty();
+    }
+  }
 
-      const removedFromGroups = currentGroups.map((group) => ({
-        ...group,
-        players: group.players.filter((p) => p.playerId !== player.playerId),
-      }));
-
-      return removedFromGroups.map((group) => {
-        if (group.groupNumber !== targetGroupNumber) {
-          return {
-            ...group,
-            players: sortPlayers(
-              group.players.map((p, index) => ({ ...p, seatOrder: index + 1 })),
-            ),
-          };
-        }
-
-        const nextPlayers = [
-          ...group.players,
-          {
-            ...player,
-            roundTeeId: player.roundTeeId ?? defaultRoundTeeId,
-            seatOrder: group.players.length + 1,
-          },
-        ];
-        return {
-          ...group,
-          players: sortPlayers(nextPlayers).map((p, index) => ({
-            ...p,
-            seatOrder: index + 1,
-          })),
-        };
-      });
-    });
+  function moveGroupSlot(groupNumber: number, direction: "earlier" | "later"): void {
+    if (readOnly) {
+      setError(readOnlyReason ?? "Groups are view-only for this round.");
+      return;
+    }
+    const nextGroups = moveGroupToAdjacentSlot(groups, groupNumber, direction);
+    if (nextGroups !== groups) {
+      setGroups(nextGroups);
+      markDirty();
+    }
   }
 
   function removePlayerFromGroup(playerId: number, sourceGroupNumber: number): void {
@@ -451,12 +421,9 @@ export function useRoundGroupsInteractions({
     );
   }
 
-  function handleSuggestScrambleGroups(): void {
+  function handleSuggestGroups(): void {
     if (readOnly) {
       setError(readOnlyReason ?? "Groups are view-only for this round.");
-      return;
-    }
-    if (!isScrambleRound(readiness, roundFormat)) {
       return;
     }
     if (groups.length === 0) {
@@ -469,6 +436,10 @@ export function useRoundGroupsInteractions({
       const bIndex = b.tripIndex ?? Number.MAX_SAFE_INTEGER;
       return aIndex !== bIndex ? aIndex - bIndex : a.playerName.localeCompare(b.playerName);
     });
+    if (players.length > groups.length * 4) {
+      setError("There are not enough tee-sheet slots for every active golfer.");
+      return;
+    }
     const nextGroups = groups
       .map((group) => ({ ...group, players: [] as UiPlayer[] }))
       .sort((a, b) => a.groupNumber - b.groupNumber);
@@ -519,6 +490,7 @@ export function useRoundGroupsInteractions({
     sortedMenDefaultTeeOptions,
     sortedWomenDefaultTeeOptions,
     movePlayerToGroup,
+    moveGroupSlot,
     removePlayerFromGroup,
     movePlayerWithinGroup,
     updateGroupTeeTime,
@@ -526,6 +498,6 @@ export function useRoundGroupsInteractions({
     generateTeeTimes,
     updatePlayerTee,
     applyDefaultTeesToPlayers,
-    handleSuggestScrambleGroups,
+    handleSuggestGroups,
   };
 }

@@ -1,0 +1,79 @@
+/* GEM uses GLM's shared navy/blue/gold visual language. */
+:root {
+  --gem-navy: #18324a;
+  --gem-navy-deep: #10263a;
+  --gem-blue: #2d6f9f;
+  --gem-gold: #b89b5e;
+  --gem-background: #f3f5f6;
+  --gem-border: #dce2e6;
+  --gem-text: #24313b;
+  --gem-muted: #61727e;
+  --gem-shadow: 0 4px 16px rgba(20,43,61,.07);
+}
+.gem-app-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: start;
+  background: var(--gem-background);
+}
+.gem-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, var(--gem-navy-deep), var(--gem-navy));
+  color: white;
+  padding: 23px 14px;
+  overflow-y: auto;
+}
+.gem-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 4px 22px;
+  border-bottom: 1px solid rgba(255,255,255,.15);
+}
+.gem-brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 43px;
+  height: 43px;
+  border-radius: 9px;
+  background: var(--gem-gold);
+  color: var(--gem-navy-deep);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: .035em;
+}
+.gem-brand strong { font-size: 16px; line-height: 1.3; }
+.gem-brand strong span { display: block; }
+.gem-nav { display: grid; gap: 6px; margin-top: 20px; }
+.gem-nav-link {
+  text-decoration: none;
+  color: #cbd7df;
+  border-radius: 8px;
+  font-weight: 650;
+  padding: 12px;
+  border-left: 3px solid transparent;
+}
+.gem-nav-link:hover { color: white; background: rgba(255,255,255,.08); }
+.gem-nav-link.active { color: white; background: rgba(255,255,255,.14); border-left-color: var(--gem-gold); }
+.gem-nav-link[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.gem-nav-link:focus-visible { outline: 2px solid #e3c77e; outline-offset: 2px; }
+.gem-main { min-width: 0; width: 100%; padding: 8px; box-sizing: border-box; color: var(--gem-text); }
+
+@media (max-width: 900px) {
+  .gem-app-shell { display: block; }
+  .gem-sidebar { height: auto; position: relative; padding: 12px 16px; overflow: visible; }
+  .gem-brand { padding: 0 0 12px; }
+  .gem-brand strong span { display: inline; }
+  .gem-nav { display: flex; flex-wrap: wrap; margin-top: 10px; gap: 5px; }
+  .gem-nav-link { padding: 10px 12px; }
+  .gem-main { padding: 0; }
+}
+@media print {
+  .gem-app-shell { display: block; background: white; min-height: 0; }
+  .gem-sidebar { display: none !important; }
+  .gem-main { padding: 0; margin: 0; width: 100%; }
+}

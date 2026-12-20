@@ -167,15 +167,14 @@ test("reject incomplete finalized corrections and persist valid score and partic
   await page.goto(`/rounds/${round.roundId}/groups`);
   await expect(page.getByRole("heading", { name: "Round Groups" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Unassigned Players" })).toBeVisible();
-  // Use the per-player assignment button in the Unassigned Players section.
-  // The button is only rendered after the backend returns the round groups.
+  // Use the accessible Move to group selector in the Hold Area.
   const unassignedHeading = page.getByRole("heading", { name: "Unassigned Players" });
   await expect(unassignedHeading).toBeVisible();
   const unassignedSection = unassignedHeading.locator("xpath=ancestor::section[1]");
   for (const playerName of playerNames) {
     const playerRowInUnassigned = unassignedSection.getByRole("row").filter({ hasText: playerName });
     await expect(playerRowInUnassigned).toHaveCount(1);
-    await playerRowInUnassigned.getByRole("button", { name: "Group 1", exact: true }).click();
+    await playerRowInUnassigned.getByRole("combobox", { name: "Move to group", exact: true }).selectOption("1");
   }
   await expect(page.getByRole("button", { name: "Save Groups", exact: true }).first()).toBeEnabled();
   await page.getByRole("button", { name: "Save Groups", exact: true }).first().click();

@@ -11,6 +11,8 @@ interface RoundProgressBarProps {
   currentStep: RoundFlowStep;
   format?: string | null;
   finalized?: boolean;
+  onBeforeNavigate?: () => Promise<boolean>;
+  navigationDisabled?: boolean;
 }
 
 type StepItem = {
@@ -29,6 +31,8 @@ export default function RoundProgressBar({
   currentStep,
   format,
   finalized = false,
+  onBeforeNavigate,
+  navigationDisabled = false,
 }: RoundProgressBarProps) {
   const navigate = useNavigate();
 
@@ -191,22 +195,22 @@ export default function RoundProgressBar({
             >
               <button
                 type="button"
-                onClick={() => {
-                  if (!step.unlocked && !isCurrent) {
-                    return;
-                  }
+                onClick={async () => {
+                  if (navigationDisabled || isCurrent || !step.unlocked) return;
+                  if (onBeforeNavigate && !(await onBeforeNavigate())) return;
                   navigate(step.path);
                 }}
-                disabled={isLocked}
+                disabled={isLocked || navigationDisabled}
+                aria-current={isCurrent ? "step" : undefined}
                 style={{
                   minWidth: "110px",
                   height: "36px",
                   padding: "0 12px",
                   borderRadius: "18px",
-                  border: "1px solid #bbb",
+                  border: isCurrent ? "1px solid #9fbacc" : "1px solid #cbd6dd",
                   cursor: isLocked ? "not-allowed" : "pointer",
-                  background: isCurrent ? "#f3f6fb" : isComplete ? "#f7f7f7" : "#fff",
-                  color: isLocked ? "#999" : "#222",
+                  background: isCurrent ? "#e7f0f6" : isComplete ? "#f1f5f6" : "#fff",
+                  color: isLocked ? "#999" : "#18324a",
                   fontWeight: isCurrent || isComplete ? 600 : 500,
                   opacity: isLocked ? 0.7 : 1,
                 }}

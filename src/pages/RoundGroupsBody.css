@@ -1,0 +1,200 @@
+.gem-group-builder {
+  --board-card: #fff;
+  --board-line: #dce2e6;
+  --board-navy: #18324a;
+  --board-blue: #2d6f9f;
+  --board-muted: #61727e;
+  --board-shadow: 0 4px 16px rgba(20,43,61,.06);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.gem-group-builder *, .gem-group-builder *::before, .gem-group-builder *::after { box-sizing: border-box; }
+.gem-group-builder h2 { font-size: 17px; color: var(--board-navy); margin: 0; line-height: 1.25; }
+.gem-group-builder input, .gem-group-builder select {
+  border: 1px solid #cbd6dd;
+  border-radius: 7px;
+  min-width: 0;
+  max-width: 100%;
+  background: white;
+  color: #24313b;
+  padding: 5px 8px;
+  font: inherit;
+  height: 34px;
+}
+.gem-group-builder :is(input,select):disabled { background: #f3f5f6; color: #61727e; }
+.gem-group-builder button:focus-visible, .gem-group-builder select:focus-visible, .gem-group-builder input:focus-visible {
+  outline: 2px solid var(--board-blue);
+  outline-offset: 2px;
+}
+.gem-group-settings {
+  background: var(--board-card);
+  border: 1px solid var(--board-line);
+  border-radius: 11px;
+  box-shadow: var(--board-shadow);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 15px;
+  align-items: start;
+}
+.gem-group-settings-block { min-width: 0; flex: 1 1 380px; }
+.gem-group-settings-block h2 { margin-bottom: 9px; }
+.gem-settings-fields { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 9px; }
+.gem-settings-fields label, .gem-card-logistics label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #526672;
+  font-weight: 650;
+  min-width: 0;
+}
+.gem-settings-fields label:has(select) { flex: 1 1 230px; }
+.gem-settings-fields label select { width: 100%; }
+.gem-settings-fields input { font-size: 13px; }
+.gem-small-number { width: 83px; }
+.gem-groups-workspace {
+  display: grid;
+  grid-template-columns: minmax(235px, 270px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.gem-hold-panel, .gem-unavailable-panel {
+  border: 1px solid var(--board-line);
+  background: var(--board-card);
+  border-radius: 11px;
+  box-shadow: var(--board-shadow);
+  min-width: 0;
+}
+.gem-hold-panel { position: sticky; top: 12px; overflow: hidden; }
+.gem-board-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px; }
+.gem-count {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #38576b;
+  background: #e9f0f4;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gem-panel-hint { color: var(--board-muted); font-size: 12px; line-height: 1.4; margin: 5px 0 0; }
+.gem-hold-panel > .gem-panel-hint { margin: 0 14px 13px; }
+.gem-hold-list { max-height: calc(100vh - 152px); min-height: 100px; overflow-y: auto; }
+.gem-empty-hold {
+  margin: 0 12px 12px;
+  padding: 24px 8px;
+  text-align: center;
+  border: 2px dashed #d0dce3;
+  background: #f8fafb;
+  color: var(--board-muted);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.gem-groups-panel { min-width: 0; }
+.gem-groups-heading { padding: 2px 0 12px; align-items: flex-start; }
+.gem-group-grid {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+}
+.gem-group-card {
+  min-width: 0;
+  background: var(--board-card);
+  border: 1px solid var(--board-line);
+  border-radius: 11px;
+  box-shadow: var(--board-shadow);
+  overflow: hidden;
+}
+.gem-group-card-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 12px 13px 11px;
+  background: #eef4f7;
+  border-bottom: 1px solid #dce6ec;
+  align-items: center;
+}
+.gem-card-title { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.gem-card-title h3 { margin: 0; color: var(--board-navy); font-size: 17px; }
+.gem-group-capacity {
+  display: inline-flex; border-radius: 999px; padding: 3px 7px;
+  background: #fff3d6; color: #785c24; font-size: 12px; font-weight: 700;
+}
+.gem-group-capacity.gem-group-full { background: #deeee2; color: #326443; }
+.gem-slot-actions { display: flex; gap: 4px; }
+.gem-card-logistics { grid-column: 1 / -1; display: flex; gap: 9px; align-items: end; }
+.gem-card-logistics label:first-child { flex: 1 1 auto; }
+.gem-card-logistics label:last-child { flex: 0 1 85px; }
+.gem-card-logistics :is(input,select) { width: 100%; color: var(--board-navy); font-weight: 700; }
+.gem-player-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.gem-player-table td { padding: 8px 11px; border-bottom: 1px solid #e8edf0; }
+.gem-player-table tr:last-child td { border-bottom: 0; }
+.gem-group-player.gem-draggable { cursor: grab; }
+.gem-group-player.gem-draggable:hover { background: #f6fafc; }
+.gem-group-player.gem-dragging { opacity: .42; }
+.gem-player-identity { display: flex; gap: 6px; align-items: center; min-width: 0; margin-bottom: 6px; }
+.gem-player-identity strong { color: #243945; line-height: 1.3; font-size: 13px; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.gem-player-index { flex-shrink: 0; color: #38576b; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gem-drag-handle { color: #8199a9; font-weight: 800; font-size: 16px; letter-spacing: -2px; flex: 0 0 12px; cursor: grab; }
+.gem-seat-number { color: #627987; font-size: 12px; font-weight: 700; flex: 0 0 12px; }
+.gem-player-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 100px); gap: 5px; align-items: center; }
+.gem-hold-panel .gem-player-controls { grid-template-columns: minmax(0, 1fr); }
+.gem-player-controls select { width: 100%; font-size: 12px; height: 29px; padding: 3px 6px; }
+.gem-player-tee { grid-column: 1 / -1; font-size: 12px; line-height: 1.35; color: var(--board-muted); overflow-wrap: anywhere; }
+.gem-tee-warning { color: #9a3412; font-size: 12px; }
+.gem-player-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
+.gem-mini-action {
+  background: white;
+  border: 1px solid #cbd6dd;
+  border-radius: 6px;
+  color: #39576a;
+  min-height: 27px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.gem-mini-action:not(:disabled):hover { background: #eef5f9; }
+.gem-hold-action { margin-left: auto; flex-shrink: 0; }
+.gem-empty-slot td {
+  font-size: 12px;
+  color: #6f8593;
+  background: #fafcfd;
+  height: 72px;
+  vertical-align: middle;
+}
+.gem-empty-slot .gem-seat-number { margin-right: 10px; }
+.gem-drop-target { outline: 2px solid #2d6f9f; outline-offset: -2px; }
+.gem-drop-target .gem-empty-hold { border-color: var(--board-blue); background: #e8f4fb; color: var(--board-navy); }
+.gem-drop-target .gem-empty-slot td { background: #edf7fc; }
+.gem-drop-blocked { outline: 2px solid #b77b42; outline-offset: -2px; }
+.gem-insert-before td { box-shadow: inset 0 3px 0 var(--board-blue); }
+.gem-insert-after td { box-shadow: inset 0 -3px 0 var(--board-blue); }
+.gem-full-message { background: #fff5e6; color: #865023; padding: 8px 10px; font-size: 12px; }
+.gem-unavailable-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gem-unavailable-table :is(th,td) { padding: 9px 13px; text-align: left; border-top: 1px solid #e8edf0; }
+.gem-unavailable-table th { color: var(--board-muted); font-size: 12px; background: #f7f9fa; }
+.gem-unavailable-table small { display: block; color: var(--board-muted); margin-top: 3px; }
+.gem-board-footer { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding: 12px 14px; background: white; border: 1px solid var(--board-line); border-radius: 10px; box-shadow: var(--board-shadow); }
+
+@media (min-width: 1450px) {
+  .gem-group-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+}
+@media (max-width: 1100px) {
+  .gem-groups-workspace { grid-template-columns: minmax(210px, 240px) minmax(0, 1fr); }
+}
+@media (max-width: 690px) {
+  .gem-groups-workspace { grid-template-columns: minmax(0, 1fr); }
+  .gem-hold-panel { position: static; }
+  .gem-hold-list { max-height: 350px; }
+  .gem-group-grid { grid-template-columns: minmax(0, 1fr); }
+  .gem-player-controls select, .gem-mini-action { min-height: 36px; }
+  .gem-player-actions { gap: 8px; }
+  .gem-group-settings-block { flex-basis: 100%; }
+  .gem-unavailable-panel { overflow-x: auto; }
+}
+@media print {
+  .gem-hold-panel { position: static; }
+  .gem-hold-list { max-height: none; overflow: visible; }
+}

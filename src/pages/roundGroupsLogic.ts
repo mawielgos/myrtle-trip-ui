@@ -257,6 +257,13 @@ export function getBackendErrorMessage(err: unknown, fallback: string): string {
     return responseData.message;
   }
 
+  if (
+    responseData && typeof responseData === "object" &&
+    "error" in responseData && typeof responseData.error === "string" &&
+    responseData.error.trim().length > 0
+  ) {
+    return responseData.error;
+  }
   if (err.response?.status === 409) {
     return "The round setup conflicts with the requested group or tee selections.";
   }

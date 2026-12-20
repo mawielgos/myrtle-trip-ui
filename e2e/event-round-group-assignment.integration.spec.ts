@@ -153,14 +153,18 @@ test("assign an event participant to a round group and verify persistence after 
   await expect(page.getByRole("heading", { name: "Round Groups" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Unassigned Players" })).toBeVisible();
   await expect(page.getByText(playerName).first()).toBeVisible();
-  // Use the per-player assignment button in the Unassigned Players section.
-  // The button is only rendered after the backend returns the round groups.
+  // Assign the golfer from the Hold Area using the accessible selector.
   const unassignedHeading = page.getByRole("heading", { name: "Unassigned Players" });
   await expect(unassignedHeading).toBeVisible();
   const unassignedSection = unassignedHeading.locator("xpath=ancestor::section[1]");
   const playerRowInUnassigned = unassignedSection.getByRole("row").filter({ hasText: playerName });
   await expect(playerRowInUnassigned).toHaveCount(1);
-  await playerRowInUnassigned.getByRole("button", { name: "Group 1", exact: true }).click();
+  const firstGroup = page.getByRole("article", { name: "Group 1", exact: true });
+  // Exercise the keyboard/touch-friendly path here. Native drag-and-drop
+  // is covered by the four-player team swap and group modification tests.
+  await playerRowInUnassigned.getByRole("combobox", { name: "Move to group", exact: true }).selectOption("1");
+  await expect(firstGroup.getByTestId(`group-player-${playerId}`)).toBeVisible();
+  await expect(playerRowInUnassigned).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save Groups", exact: true }).first()).toBeEnabled();
   await page.getByRole("button", { name: "Save Groups", exact: true }).first().click();
   // The success banner is not a reliable persistence assertion across UI refreshes.
@@ -183,7 +187,7 @@ test("assign an event participant to a round group and verify persistence after 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Round Groups" })).toBeVisible();
   await expect(unassignedSection.getByRole("row").filter({ hasText: playerName })).toHaveCount(0);
-  await expect(page.getByText(playerName).first()).toBeVisible();
+  await expect(firstGroup.getByTestId(`group-player-${playerId}`)).toBeVisible();
   expect((await readGroups()).groups.some(group =>
     group.groupNumber === 1 && group.players.some(player => player.playerId === playerId)
   )).toBe(true);

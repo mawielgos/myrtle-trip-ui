@@ -1,8 +1,8 @@
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f5f5f5;
-  color: #222;
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  background: #f3f5f6;
+  color: #24313b;
 }
 
 .page {
@@ -99,8 +99,8 @@ input, select, textarea {
 
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: #8f98a3 !important;
-  box-shadow: 0 0 0 2px rgba(143, 152, 163, 0.18);
+  border-color: #2d6f9f !important;
+  box-shadow: 0 0 0 2px rgba(45, 111, 159, 0.18);
 }
 
 input:disabled, select:disabled, textarea:disabled {
