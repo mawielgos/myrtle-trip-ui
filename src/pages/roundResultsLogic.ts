@@ -3,6 +3,15 @@ import type { PrizeWinningResponse } from "../types/trip";
 import type { IndividualEventResult, RoundEventResultResponse, RoundEventSnapshotRow } from "../types/roundEvent";
 import { formatGameDescription } from "../utils/gameFormat";
 
+// Presentation order only: preserve the persisted result order and all tie ranks.
+export function sortByPlace<T>(rows: readonly T[], place: (row: T) => number | null | undefined): T[] {
+  return [...rows].sort((a, b) => {
+    const left = place(a) ?? Number.POSITIVE_INFINITY;
+    const right = place(b) ?? Number.POSITIVE_INFINITY;
+    return left === right ? 0 : left - right;
+  });
+}
+
 export type PrizePayoutEntry = {
   key: string;
   kind: "INDIVIDUAL" | "TEAM";

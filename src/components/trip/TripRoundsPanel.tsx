@@ -154,7 +154,7 @@ export default function TripRoundsPanel({
                 style={{
                   border: "1px solid #e6e6e6",
                   borderRadius: "8px",
-                  padding: "9px 11px",
+                  padding: "6px 9px",
                   background: "#fff",
                 }}
               >
@@ -213,10 +213,8 @@ export default function TripRoundsPanel({
                       <strong>{formatRoundEventsSummary(round)}</strong>
                       {" • "}
                       {round.courseName || "—"}
-                    </div>
-
-                    <div style={{ fontSize: "13px", color: "#555" }}>
-                      Tee: <strong>{round.teeName || "—"}</strong>
+                      {" • "}
+                      <span style={{ fontSize: "13px", color: "#555" }}>Tee: <strong>{round.teeName || "—"}</strong></span>
                     </div>
 
                     {showTeeSheetWarning ? (

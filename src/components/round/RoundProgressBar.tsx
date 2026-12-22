@@ -163,6 +163,7 @@ export default function RoundProgressBar({
 
   return (
     <div
+      className="gem-round-progress"
       style={{
         marginBottom: "16px",
         border: "1px solid #ddd",

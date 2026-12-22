@@ -107,22 +107,25 @@ export default function RoundPlayerScoringSection(props: Props) {
     const eligibleTees = getEligibleSortedTeesForPlayer(teeOptions, row.gender);
     if (eligibleTees.length === 0) return <span>{getDisplayTeeName(row)}</span>;
     const selectedRoundTeeId = row.roundTeeId ?? defaultRoundTeeId;
+    const selectedTee = eligibleTees.find(tee => tee.roundTeeId === selectedRoundTeeId);
     const selectedTeeIsEligible =
       selectedRoundTeeId == null ||
       eligibleTees.some((tee) => tee.roundTeeId === selectedRoundTeeId);
     return (
       <select
+        aria-label={`Tee for ${row.playerName}`}
+        title={selectedTee ? getTeeDisplayForPlayer(selectedTee, row.gender) : undefined}
         value={selectedTeeIsEligible ? (selectedRoundTeeId ?? "") : ""}
         onChange={(e) => updateTee(row.scorecardId, Number(e.target.value))}
         disabled={saving || finalizing || scoringReadOnly}
         style={teeSelectStyle}
       >
         {!selectedTeeIsEligible ? <option value="">Select tee</option> : null}
-        {eligibleTees.map((tee) => (
-          <option key={tee.roundTeeId} value={tee.roundTeeId}>
-            {getTeeDisplayForPlayer(tee, row.gender)}
-          </option>
-        ))}
+        {eligibleTees.map((tee) => {
+          const detail = getTeeDisplayForPlayer(tee, row.gender);
+          const duplicateName = eligibleTees.some(other => other.roundTeeId !== tee.roundTeeId && other.teeName === tee.teeName);
+          return <option key={tee.roundTeeId} value={tee.roundTeeId} title={detail}>{duplicateName ? detail : tee.teeName}</option>;
+        })}
       </select>
     );
   }
@@ -130,7 +133,7 @@ export default function RoundPlayerScoringSection(props: Props) {
   return (
 <section style={sectionStyle} className="gem-scoring-grid-panel">
   <div className="scorecard-grid-wrap gem-scoring-scroll" style={scoringTableWrapStyle} role="region" aria-label="Player scores" tabIndex={0}>
-    <table className="scorecard-grid" style={tableStyle}>
+    <table className="scorecard-grid scorecard-grid--players" style={tableStyle}>
       <thead>
         <tr className="scorecard-hole-header">
           <th
@@ -139,9 +142,9 @@ export default function RoundPlayerScoringSection(props: Props) {
               ...centeredThStyle,
               ...stickyScoringHeaderRowOneStyle,
               ...stickyColumnStyle,
-              width: "230px",
-              minWidth: "230px",
-              maxWidth: "230px",
+              width: "var(--scorecard-player-width)",
+              minWidth: "var(--scorecard-player-width)",
+              maxWidth: "var(--scorecard-player-width)",
               zIndex: 8,
             }}
           >
@@ -255,9 +258,9 @@ export default function RoundPlayerScoringSection(props: Props) {
               ...centeredThStyle,
               ...stickyScoringHeaderRowTwoStyle,
               ...stickyColumnStyle,
-              width: "230px",
-              minWidth: "230px",
-              maxWidth: "230px",
+              width: "var(--scorecard-player-width)",
+              minWidth: "var(--scorecard-player-width)",
+              maxWidth: "var(--scorecard-player-width)",
               zIndex: 7,
               fontWeight: 500,
               color: "#555",
@@ -352,9 +355,9 @@ export default function RoundPlayerScoringSection(props: Props) {
               ...centeredThStyle,
               ...stickyScoringHeaderRowThreeStyle,
               ...stickyColumnStyle,
-              width: "230px",
-              minWidth: "230px",
-              maxWidth: "230px",
+              width: "var(--scorecard-player-width)",
+              minWidth: "var(--scorecard-player-width)",
+              maxWidth: "var(--scorecard-player-width)",
               zIndex: 7,
               fontWeight: 500,
               color: "#555",
@@ -440,13 +443,14 @@ export default function RoundPlayerScoringSection(props: Props) {
                 style={{
                   ...tdStyle,
                   ...stickyColumnStyle,
-                  width: "230px",
-                  minWidth: "230px",
-                  maxWidth: "230px",
+                  width: "var(--scorecard-player-width)",
+                  minWidth: "var(--scorecard-player-width)",
+                  maxWidth: "var(--scorecard-player-width)",
                   boxShadow: "1px 0 0 #e5e7eb",
                 }}
               >
                 <div
+                  className="gem-scoring-player-controls"
                   style={{
                     display: "flex",
                     alignItems: "center",

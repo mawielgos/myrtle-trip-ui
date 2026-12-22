@@ -51,14 +51,6 @@ const titleBandStyle: CSSProperties = {
   borderTopRightRadius: "8px",
 };
 
-const titleStyle: CSSProperties = {
-  margin: 0,
-  fontSize: "22px",
-  lineHeight: 1.2,
-  fontWeight: 700,
-  color: "#222",
-};
-
 const subtitleRowStyle: CSSProperties = {
   display: "flex",
   justifyContent: "space-between",
@@ -327,35 +319,27 @@ return (
       }
     />
 
-    <div
-      className="tournament-standings-no-print"
-      style={{ ...sectionStyle, marginTop: 0 }}
-    >
-      <strong style={{ marginRight: "12px" }}>Competition:</strong>
-      {showLowNetButton ? (
+    {showLowNetButton && showLowGrossButton ? (
+      <div className="tournament-standings-no-print gem-tournament-competition" style={{ ...sectionStyle, marginTop: 0 }}>
+        <strong style={{ marginRight: "12px" }}>Competition:</strong>
         <button
           type="button"
           style={competition === "LOW_NET" ? primaryButtonStyle : buttonStyle}
+          aria-pressed={competition === "LOW_NET"}
           onClick={() => setCompetition("LOW_NET")}
         >
           {lowNetButtonLabel}
         </button>
-      ) : null}
-      {showLowGrossButton ? (
         <button
           type="button"
-          style={{
-            ...(competition === "LOW_GROSS"
-              ? primaryButtonStyle
-              : buttonStyle),
-            marginLeft: showLowNetButton ? "8px" : 0,
-          }}
+          style={{ ...(competition === "LOW_GROSS" ? primaryButtonStyle : buttonStyle), marginLeft: "8px" }}
+          aria-pressed={competition === "LOW_GROSS"}
           onClick={() => setCompetition("LOW_GROSS")}
         >
           {lowGrossButtonLabel}
         </button>
-      ) : null}
-    </div>
+      </div>
+    ) : null}
 
     <div
       className="tournament-standings-print-header print-only"
@@ -385,27 +369,20 @@ return (
         style={titleBandStyle}
         className="tournament-standings-print-titleband"
       >
-        <div className="tournament-standings-screen-title">
-          <h2 style={titleStyle}>{tournamentName}</h2>
-          <div style={{ fontSize: "13px", color: "#666", marginTop: "3px" }}>
-            Final Leaderboard
-          </div>
-        </div>
-
-        <div style={subtitleRowStyle}>
+        <div style={subtitleRowStyle} className="gem-tournament-title-meta">
           <div style={metaBlockStyle}>
             <span>
               <strong>Status:</strong> {renderStatusText(standings)}
             </span>
-            <span>
+            <span className="gem-tournament-printed-meta">
               <strong>Event:</strong> {standings.tripName}
             </span>
-            <span>
+            <span className="gem-tournament-printed-meta">
               <strong>Leaderboard Par:</strong>{" "}
               {standings.leaderboardParTotal}
             </span>
             {configuredPurse > 0 ? (
-              <span>
+              <span className="gem-tournament-printed-meta">
                 <strong>Total Purse:</strong>{" "}
                 {formatMoney(configuredPurse, true)}
               </span>

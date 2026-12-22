@@ -250,7 +250,7 @@ export default function RoundTeamAssignmentPage() {
 
   if (loading) {
     return (
-      <div style={pageContainerMediumStyle} className="gem-workflow">
+      <div style={pageContainerMediumStyle} className="gem-workflow gem-team-assignment">
         <h1 style={{ marginTop: 0 }}>Round Team Assignment</h1>
         <div>Loading team assignment...</div>
       </div>
@@ -263,7 +263,7 @@ export default function RoundTeamAssignmentPage() {
   );
 
   return (
-    <div style={pageContainerMediumStyle} className="gem-workflow">
+    <div style={pageContainerMediumStyle} className="gem-workflow gem-team-assignment">
       <RoundTeamAssignmentHeader
         roundId={roundId}
         eventRoundLabel={eventRoundLabel}

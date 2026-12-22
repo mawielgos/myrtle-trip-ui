@@ -230,6 +230,10 @@ export default function TripStandingsPanel({
                   width: "100%",
                   justifyContent: "flex-start",
                   textAlign: "left",
+                  minWidth: 0,
+                  whiteSpace: "normal",
+                  overflowWrap: "anywhere",
+                  padding: "8px 10px",
                 }}
                 onClick={() => onNavigate(`/rounds/${round.roundId}/results`)}
               >

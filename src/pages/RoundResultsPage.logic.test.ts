@@ -36,6 +36,18 @@ const event = (overrides: Partial<RoundEventResultResponse> = {}): RoundEventRes
 });
 
 describe("Round results characterization", () => {
+  it("displays ranked results first, preserves ties and leaves the original result order unchanged", () => {
+    const rows = [
+      team({ teamId: 1, placement: 3 }),
+      team({ teamId: 2, placement: 1 }),
+      team({ teamId: 3, placement: null }),
+      team({ teamId: 4, placement: 1 }),
+      team({ teamId: 5, placement: undefined }),
+    ];
+    expect(logic.sortByPlace(rows, row => row.placement).map(row => row.teamId)).toEqual([2, 4, 1, 3, 5]);
+    expect(rows.map(row => row.teamId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it("normalizes legacy team formats for the score grid", () => {
     expect(logic.normalizeScoreGridFormat("TEAM_MIDDLE_MAN")).toBe("MIDDLE_MAN");
     expect(logic.normalizeScoreGridFormat("TEAM_ONE_TWO_THREE")).toBe("ONE_TWO_THREE");

@@ -21,7 +21,7 @@
   }
   .gem-setup-workspace > * { min-width: 0; }
   .gem-current-round-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .gem-finalized-round-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 6px; }
+  .gem-finalized-round-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 6px; }
   .gem-workflow-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .88rem; text-align: left; }
   .gem-workflow-table th { position: sticky; top: 0; z-index: 2; background: #e7eff4; color: #17374c; font-weight: 700; white-space: nowrap; }
   .gem-workflow-table th, .gem-workflow-table td { padding: 7px 9px; border-bottom: 1px solid #e4e9ec; }
@@ -35,10 +35,6 @@
   .gem-workflow-number { text-align: right; font-variant-numeric: tabular-nums; }
   .gem-participation-badge { display: inline-block; border-radius: 999px; background: #e5f4eb; color: #22623d; padding: 3px 8px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
   .gem-participation-inactive { background: #fff0de; color: #8e4c24; }
-  .gem-roster-edit-row { display: grid; gap: 8px; grid-template-columns: minmax(140px,1fr) minmax(200px,1.2fr) auto; align-items: center; }
-  .gem-roster-edit-frozen { grid-template-columns: minmax(140px,1fr) minmax(210px,1fr) minmax(205px,1fr) auto; }
-  .gem-roster-edit-row > * { min-width: 0; }
-  .gem-roster-edit-card { padding: 9px 10px !important; }
   .gem-planning-round-toggle { grid-template-columns: 30px minmax(95px,.8fr) minmax(140px,1.5fr) minmax(105px,1fr) minmax(105px,1fr) minmax(100px,1fr) 18px; color: #17374c; }
   .gem-planning-round-toggle > span { min-width: 0; overflow-wrap: anywhere; }
   .gem-setup-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 12px; margin: 0; }
@@ -95,14 +91,104 @@
   .gem-planning-round-toggle { grid-template-columns: 30px repeat(2,minmax(0,1fr)) 18px; gap: 8px !important; }
   .gem-planning-round-toggle > span:nth-child(4) { grid-column: 2; }
   .gem-planning-round-toggle > span:nth-child(7) { grid-column: 4; grid-row: 1; }
-  .gem-roster-edit-frozen { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media screen and (max-width: 720px) {
   .gem-workflow-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 10px; }
   .gem-workflow-metric:nth-child(3) { border-left: 0; }
-  .gem-roster-edit-row, .gem-roster-edit-frozen { grid-template-columns: minmax(0,1fr); }
   .gem-planning-round-toggle { grid-template-columns: 30px minmax(0,1fr) 18px; }
   .gem-planning-round-toggle > span:nth-child(n+2):nth-child(-n+6) { grid-column: 2; }
   .gem-planning-round-toggle > span:nth-child(7) { grid-column: 3; }
   .gem-results-metrics > div { grid-column: auto !important; }
+}
+
+/* GEM-UI-4 — compact operational layouts; printed reports retain their existing styles. */
+@media screen {
+  .gem-finalized-round-links > button { height: auto; min-width: 0; line-height: 1.35; }
+  .gem-create-details-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr));
+    align-items: end;
+    gap: 12px;
+  }
+  .gem-create-details-grid > *, .gem-create-date-range > * { min-width: 0; }
+  .gem-create-date-range {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .gem-create-handicap-method { grid-column: span 2; }
+
+  .gem-roster-editor-scroll {
+    overflow: auto;
+    max-height: clamp(240px, 62vh, 680px);
+    border: 1px solid #dce5ea;
+    border-radius: 8px;
+  }
+  .gem-roster-editor-scroll:focus-visible { outline: 2px solid #2d6f9f; outline-offset: 2px; }
+  .gem-roster-editor { min-width: 510px; }
+  .gem-roster-editor th:last-child, .gem-roster-editor td:last-child { width: 1%; }
+  .gem-roster-editor th:nth-child(2), .gem-roster-editor td:nth-child(2) { width: 70px; }
+  .gem-roster-editor th, .gem-roster-editor td { padding: 5px 9px; vertical-align: middle; }
+  .gem-roster-editor-note { color: #536776; font-size: .75rem; margin-top: 2px; }
+  .gem-roster-editor-actions, .gem-roster-editor-frozen { display: flex; gap: 6px; align-items: center; }
+  .gem-roster-editor-actions { flex-wrap: nowrap; }
+  .gem-roster-editor-actions button, .gem-roster-editor-frozen button { min-height: 28px !important; }
+  .gem-roster-editor-frozen { min-width: 130px; }
+  .gem-roster-editor-frozen input { width: 76px !important; min-width: 58px; }
+
+  .gem-readiness-compact { margin-bottom: 10px !important; }
+  .gem-readiness-compact .gem-readiness-status { margin-top: 7px !important; }
+  .gem-readiness-compact .gem-readiness-status > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .gem-readiness-compact .gem-readiness-status > div > div { margin: 0 !important; font-size: .8rem !important; }
+  .gem-readiness-compact .gem-readiness-issue { margin-top: 6px !important; padding: 5px 9px !important; font-size: .83rem; }
+  .gem-readiness-compact .gem-readiness-issue ul { margin-top: 3px !important; }
+  .gem-team-assignment .gem-round-progress, .gem-round-scoring .gem-round-progress { margin-bottom: 10px !important; padding: 7px 10px !important; }
+  .gem-team-assignment .gem-round-progress button, .gem-round-scoring .gem-round-progress button { height: 30px !important; min-width: 90px !important; }
+  .gem-team-hold { padding: 8px 10px !important; }
+  .gem-team-card-header { padding: 8px 10px; }
+  .gem-team-player { padding: 5px 8px; gap: 3px; }
+  .gem-team-player-controls { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 5px; }
+  .gem-team-tee-control { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 100px; }
+  .gem-team-tee-control > span { font-size: .69rem; color: #536776; }
+  .gem-team-tee-control > .gem-team-tee-override { color: #1d4ed8; }
+  .gem-team-player-buttons { gap: 3px !important; flex-wrap: nowrap !important; align-items: center; }
+  .gem-team-player-buttons button { min-height: 28px !important; }
+
+  .gem-round-scoring .scorecard-grid--players {
+    --scorecard-player-width: 190px;
+    --scorecard-team-width: 54px;
+    --scorecard-tee-width: 96px;
+    table-layout: fixed;
+    min-width: 1160px;
+  }
+  .gem-round-scoring .scorecard-grid--players tr > :nth-child(-n+3) { box-sizing: border-box; }
+  .gem-round-scoring .scorecard-grid--players tr > :nth-child(1) { width: var(--scorecard-player-width) !important; min-width: var(--scorecard-player-width) !important; max-width: var(--scorecard-player-width) !important; }
+  .gem-round-scoring .scorecard-grid--players tr > :nth-child(4) { width: 40px; }
+  .gem-round-scoring .scorecard-grid--players tr > :nth-child(5), .gem-round-scoring .scorecard-grid--players tr > :nth-child(6) { width: 25px; }
+  .gem-round-scoring .scorecard-grid--players .scorecard-score-cell { min-width: 28px; width: auto; }
+  .gem-round-scoring .scorecard-grid--players .scorecard-score-input { min-width: 0 !important; }
+  .gem-round-scoring .scorecard-grid--players .scorecard-tee-cell select { width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding: 0 2px; }
+  .gem-round-scoring .scorecard-grid--players .scorecard-player-row > td { height: 32px; }
+  .gem-round-scoring .scorecard-grid--players .scorecard-player-cell { padding: 3px 6px !important; }
+  .gem-round-scoring .scorecard-grid--players .scorecard-summary-cell { overflow-wrap: anywhere; }
+  .gem-scoring-player-controls button { min-height: 25px !important; height: 25px; }
+  .gem-round-scoring .scorecard-row-withdrawn .gem-scoring-player-controls { flex-wrap: wrap; }
+  .gem-round-scoring .scorecard-row-withdrawn .scorecard-player-identity { flex-basis: 100%; }
+  .gem-round-scoring .gem-scoring-scroll { max-height: clamp(240px, calc(100vh - 245px), 850px) !important; }
+
+  .gem-tournament-standings .gem-tournament-printed-meta { display: none; }
+  .gem-tournament-standings .tournament-standings-print-titleband { padding: 9px 12px !important; }
+  .gem-tournament-title-meta { margin-top: 0 !important; align-items: center !important; }
+  .gem-tournament-standings .tournament-standings-screen-payout-summary { gap: 8px !important; margin-top: 5px !important; }
+  .gem-tournament-standings .tournament-standings-screen-payout-summary > div { padding: 3px 8px !important; }
+  .gem-tournament-standings .tournament-standings-print-wrap { max-height: clamp(240px, calc(100vh - 180px), 850px); }
+  .gem-tournament-competition { padding: 8px 12px !important; }
+}
+@media screen and (max-width: 1100px) {
+  .gem-create-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 540px) {
+  .gem-create-details-grid, .gem-create-date-range { grid-template-columns: minmax(0, 1fr); }
+  .gem-create-date-range, .gem-create-handicap-method { grid-column: auto; }
 }

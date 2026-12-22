@@ -12,6 +12,7 @@ import {
   getTeamEventDisplayTotal,
   isIndividualResultTie,
   isTeamEventResultTie,
+  sortByPlace,
 } from "../../pages/roundResultsLogic";
 import type { useRoundResultsViewState } from "../../pages/useRoundResultsViewState";
 
@@ -512,7 +513,7 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                         </tr>
                       </thead>
                       <tbody>
-                        {event.individualResults.map((row) => (
+                        {sortByPlace(event.individualResults, row => row.rank).map((row) => (
                           <tr key={`${event.eventType}-${row.playerId}`}>
                             <td style={standingsNumberCellStyle}>{getEventPlacementLabel(row.rank, isIndividualResultTie(row, event.individualResults))}</td>
                             <td style={standingsNameCellStyle}>{row.playerName}</td>
@@ -540,7 +541,7 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                         </tr>
                       </thead>
                       <tbody>
-                        {event.teamResults.map((team) => {
+                        {sortByPlace(event.teamResults, team => team.placement).map((team) => {
                           const players = renderEventTeamPlayers(team, validationGroups);
                           return (
                             <tr key={`${event.eventType}-${team.teamId}`}>
@@ -595,7 +596,7 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                   </tr>
                 </thead>
                 <tbody>
-                  {results.teams.map((team) => (
+                  {sortByPlace(results.teams, team => team.placement).map((team) => (
                     <tr key={team.teamId}>
                       <td style={standingsNumberCellStyle}>
                         {placementLabel(

@@ -64,7 +64,7 @@ export default function RoundReadinessPanel({
   const ready = readiness.ready ?? readiness.readyForScoring;
 
   return (
-    <section style={compact ? { ...sectionStyle, padding: "12px" } : sectionStyle}>
+    <section className={compact ? "gem-readiness-compact" : undefined} style={compact ? { ...sectionStyle, padding: "10px" } : sectionStyle}>
       <div
         style={{
           display: "flex",
@@ -80,7 +80,7 @@ export default function RoundReadinessPanel({
         </strong>
       </div>
 
-      <div style={statusGridStyle}>
+      <div className="gem-readiness-status" style={statusGridStyle}>
         <div style={statusCardStyle}>
           <div style={statusLabelStyle}>Scorecards</div>
           <div style={{ ...statusValueStyle, color: readiness.scorecardsReady ? "#27653c" : "#9b4c26" }}>{yesNo(readiness.scorecardsReady)}</div>
@@ -99,14 +99,14 @@ export default function RoundReadinessPanel({
         </div>
       </div>
 
-      {ready ? (
+      {ready && !compact ? (
         <div style={{ ...successBoxStyle, marginTop: "12px", marginBottom: 0 }}>
           This round is ready for scoring.
         </div>
       ) : null}
 
       {blockingIssues.length > 0 ? (
-        <div style={{ ...errorBoxStyle, marginTop: "12px", marginBottom: 0 }}>
+        <div className="gem-readiness-issue" style={{ ...errorBoxStyle, marginTop: "12px", marginBottom: 0 }}>
           <strong>Blocking Issues</strong>
           <ul style={listStyle}>
             {blockingIssues.map((issue, index) => (
@@ -117,7 +117,7 @@ export default function RoundReadinessPanel({
       ) : null}
 
       {warnings.length > 0 ? (
-        <div style={{ ...warningBoxStyle, marginTop: "12px", marginBottom: 0 }}>
+        <div className="gem-readiness-issue" style={{ ...warningBoxStyle, marginTop: "12px", marginBottom: 0 }}>
           <strong>Warnings</strong>
           <ul style={listStyle}>
             {warnings.map((warning, index) => (

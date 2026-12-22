@@ -397,15 +397,16 @@ export default function TripRosterPanel({
           </table>
         </div>
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gap: "6px",
-            maxHeight: "min(620px, 68vh)",
-            overflowY: "auto",
-            paddingRight: "6px",
-          }}
-        >
+        <div className="gem-roster-editor-scroll" tabIndex={0} role="region" aria-label="Event player maintenance">
+          <table className="gem-workflow-table gem-roster-editor" aria-label="Event players">
+            <thead><tr>
+              <th scope="col">Player</th>
+              <th scope="col" className="gem-workflow-number">Index</th>
+              {usesFrozenIndexMethod && <th scope="col">Frozen Index</th>}
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>
           {players.map((player) => {
             const draftValue =
               draftFrozenIndexes[player.playerId] ?? formatIndexInput(player.frozenHandicapIndex);
@@ -413,37 +414,58 @@ export default function TripRosterPanel({
             const hasDraftChange = draftValue !== currentValue;
 
             return (
-              <div
-                key={player.playerId}
-                className="gem-roster-edit-card"
-                style={{
-                  border: "1px solid #ececec",
-                  borderRadius: "6px",
-                  padding: "8px 10px",
-                  background: player.active === false ? "#fafafa" : "#fff",
-                }}
-              >
-                <div
-                  className={usesFrozenIndexMethod ? "gem-roster-edit-row gem-roster-edit-frozen" : "gem-roster-edit-row"}
-                  style={{
-                    display: "grid",
-                    gap: "10px",
-                    alignItems: "center",
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {player.displayName}
-                    </div>
-                    <div style={{ color: "#666", fontSize: "12px", marginTop: "2px" }}>
-                      Index: <strong>{formatHandicapIndex(player.handicapIndex)}</strong>
-                      {player.unavailableRoundCount ? (
-                        <> · Unavailable in {player.unavailableRoundCount} round{player.unavailableRoundCount === 1 ? "" : "s"}</>
-                      ) : null}
-                    </div>
-                  </div>
+              <tr key={player.playerId}>
+                <td>
+                  <strong>{player.displayName}</strong>
+                  {player.unavailableRoundCount ? (
+                    <div className="gem-roster-editor-note">Unavailable in {player.unavailableRoundCount} round{player.unavailableRoundCount === 1 ? "" : "s"}</div>
+                  ) : null}
+                </td>
+                <td className="gem-workflow-number">{formatHandicapIndex(player.handicapIndex)}</td>
+                  {usesFrozenIndexMethod ? (
+                    <td>
+                      {tripLocked ? (
+                        <strong>{player.frozenHandicapIndex == null ? "Not set" : formatHandicapIndex(player.frozenHandicapIndex)}</strong>
+                      ) : (
+                        <div className="gem-roster-editor-frozen">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={draftValue}
+                          onChange={(event) =>
+                            setDraftFrozenIndexes((current) => ({
+                              ...current,
+                              [player.playerId]: event.target.value,
+                            }))
+                          }
+                          style={{ ...formInputStyle, height: "32px" }}
+                          disabled={savingPlayerId === player.playerId}
+                          placeholder="Index"
+                          aria-label={`Frozen Index for ${player.displayName}`}
+                        />
+                        <button
+                          type="button"
+                          style={{
+                            ...primaryButtonStyle,
+                            height: "32px",
+                            padding: "4px 8px",
+                            opacity: savingPlayerId === player.playerId || !hasDraftChange ? 0.55 : 1,
+                            cursor: savingPlayerId === player.playerId || !hasDraftChange ? "not-allowed" : "pointer",
+                          }}
+                          disabled={savingPlayerId === player.playerId || !hasDraftChange}
+                          onClick={() => void handleSaveFrozenIndex(player)}
+                        >
+                          {savingPlayerId === player.playerId ? "Saving..." : "Save"}
+                        </button>
+                        </div>
+                      )}
+                    </td>
+                  ) : null}
 
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                  <td><span className={isEventUnavailable(player) || player.active === false ? "gem-participation-badge gem-participation-inactive" : "gem-participation-badge"}>
+                    {player.active === false ? "Inactive" : formatParticipationStatus(player.participationStatus)}
+                  </span></td>
+                  <td><div className="gem-roster-editor-actions">
                     {isEventUnavailable(player) ? (
                       <button
                         type="button"
@@ -479,87 +501,12 @@ export default function TripRosterPanel({
                     {savingParticipationPlayerId === player.playerId ? (
                       <span style={{ color: "#666", fontSize: "12px" }}>Saving...</span>
                     ) : null}
-                  </div>
-
-                  {usesFrozenIndexMethod ? (
-                    tripLocked ? (
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "8px",
-                          alignItems: "center",
-                          justifyContent: "flex-end",
-                          color: "#333",
-                          fontSize: "13px",
-                        }}
-                      >
-                        <span style={{ fontWeight: 700 }}>Frozen Index</span>
-                        <strong>{player.frozenHandicapIndex == null ? "Not set" : formatHandicapIndex(player.frozenHandicapIndex)}</strong>
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "minmax(65px, 1fr) minmax(65px, 1fr) auto",
-                          gap: "8px",
-                          alignItems: "center",
-                        }}
-                      >
-                        <label style={{ fontWeight: 700, color: "#333", fontSize: "13px" }}>
-                          Frozen Index
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={draftValue}
-                          onChange={(event) =>
-                            setDraftFrozenIndexes((current) => ({
-                              ...current,
-                              [player.playerId]: event.target.value,
-                            }))
-                          }
-                          style={{ ...formInputStyle, height: "32px" }}
-                          disabled={savingPlayerId === player.playerId}
-                          placeholder="Index"
-                          aria-label={`Frozen Index for ${player.displayName}`}
-                        />
-                        <button
-                          type="button"
-                          style={{
-                            ...primaryButtonStyle,
-                            height: "32px",
-                            padding: "4px 8px",
-                            opacity: savingPlayerId === player.playerId || !hasDraftChange ? 0.55 : 1,
-                            cursor: savingPlayerId === player.playerId || !hasDraftChange ? "not-allowed" : "pointer",
-                          }}
-                          disabled={savingPlayerId === player.playerId || !hasDraftChange}
-                          onClick={() => void handleSaveFrozenIndex(player)}
-                        >
-                          {savingPlayerId === player.playerId ? "Saving..." : "Save"}
-                        </button>
-                      </div>
-                    )
-                  ) : null}
-
-                  <div
-                    style={{
-                      justifySelf: "end",
-                      border: isEventUnavailable(player) ? "1px solid #f0c36d" : "1px solid #b8e2c1",
-                      background: isEventUnavailable(player) ? "#fff8e1" : "#edf8f0",
-                      color: isEventUnavailable(player) ? "#8a5a00" : "#1f6b2a",
-                      borderRadius: "999px",
-                      padding: "3px 8px",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {player.active === false ? "Inactive" : formatParticipationStatus(player.participationStatus)}
-                  </div>
-                </div>
-              </div>
+                  </div></td>
+              </tr>
             );
           })}
+            </tbody>
+          </table>
         </div>
       )}
    </div>

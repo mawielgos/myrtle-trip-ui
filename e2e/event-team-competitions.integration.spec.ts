@@ -227,6 +227,11 @@ async function expectTeamResults(page: Page, f: TeamFixture, expected: ExpectedT
   });
   await expect(section).toHaveCount(1);
   await expect(section.locator("tbody tr")).toHaveCount(2);
+  const tiedPlaces = expected[0].placement === expected[1].placement;
+  await expect(section.locator("tbody tr td:first-child")).toHaveText(
+    [...expected].sort((a, b) => a.placement - b.placement).map(result =>
+      tiedPlaces ? `T${result.placement}` : String(result.placement)),
+  );
   for (const [index, team] of f.teams.entries()) {
     const row = section.locator("tbody tr").filter({ hasText: team.teamName });
     const tied = expected[0].placement === expected[1].placement;

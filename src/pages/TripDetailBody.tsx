@@ -415,7 +415,7 @@ export default function TripDetailBody({
         aria-busy={initializingGhin}
       >
         <div style={{ minWidth: 0 }}>
-          {tripStarted ? (
+          {tripStarted && trip.status !== "COMPLETE" ? (
             <TripCurrentRoundPanel trip={trip} currentRound={trip.currentRound} currentRoundDetail={currentRoundDetail} onNavigate={onNavigate} />
           ) : null}
           {!tripStarted ? (
@@ -432,7 +432,9 @@ export default function TripDetailBody({
             </>
           ) : null}
 
-          <TripRoundsPanel rounds={sortedRounds} onNavigate={onNavigate} />
+          {trip.status !== "COMPLETE" && sortedRounds.length > 0 ? (
+            <TripRoundsPanel rounds={sortedRounds} onNavigate={onNavigate} />
+          ) : null}
           <TripStandingsPanel
             tripId={trip.tripId}
             rounds={sortedRounds}

@@ -24,8 +24,9 @@ const mutedTextStyle: React.CSSProperties = { color: "#666" };
 
 const smallButtonStyle: React.CSSProperties = {
   ...buttonStyle,
-  height: "30px",
-  padding: "0 10px",
+  height: "26px",
+  minHeight: "26px",
+  padding: "0 6px",
   fontSize: "13px",
 };
 
@@ -52,7 +53,7 @@ const compactTeeSelectStyle: React.CSSProperties = {
   ...formSelectStyle,
   minWidth: 0,
   width: "100%",
-  height: "32px",
+  height: "28px",
   fontSize: "13px",
 };
 
@@ -196,10 +197,12 @@ export default function RoundTeamAssignmentTables({
       selectedTeeId === "" ||
       eligibleTees.some((tee) => tee.roundTeeId === selectedTeeId);
 
+    const selectedTee = eligibleTees.find((tee) => tee.roundTeeId === selectedTeeId);
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+      <div className="gem-team-tee-control">
         <select
           aria-label={`Tee for ${player.playerName}`}
+          title={selectedTee ? getTeeDisplayForPlayer(selectedTee, player.gender) : undefined}
           value={selectedTeeIsEligible ? selectedTeeId : ""}
           onChange={(event) =>
             updatePlayerTee(player.scorecardId, Number(event.target.value))
@@ -213,21 +216,14 @@ export default function RoundTeamAssignmentTables({
           }
         >
           {(!selectedTeeIsEligible || selectedTeeId === "") ? <option value="">Select tee</option> : null}
-          {eligibleTees.map((tee) => (
-            <option key={tee.roundTeeId} value={tee.roundTeeId}>
-              {getTeeDisplayForPlayer(tee, player.gender)}
-              {defaultRoundTeeId === tee.roundTeeId ? " (Men's Default)" : ""}
-            </option>
-          ))}
+          {eligibleTees.map((tee) => {
+            const detail = getTeeDisplayForPlayer(tee, player.gender);
+            const duplicateName = eligibleTees.some(other => other.roundTeeId !== tee.roundTeeId && other.teeName === tee.teeName);
+            return <option key={tee.roundTeeId} value={tee.roundTeeId} title={detail}>{duplicateName ? detail : tee.teeName}</option>;
+          })}
         </select>
-        <span
-          style={{
-            fontSize: "11px",
-            color: player.teeOverride ? "#1d4ed8" : "#666",
-          }}
-        >
-          {normalizeGender(player.gender)}
-          {player.teeOverride ? " • Override" : " • Default"}
+        <span className={player.teeOverride ? "gem-team-tee-override" : "gem-team-tee-default"}>
+          {normalizeGender(player.gender)}{player.teeOverride ? " • Override" : " • Default"}
         </span>
       </div>
     );
@@ -377,17 +373,19 @@ export default function RoundTeamAssignmentTables({
                         <strong>{player.playerName}</strong>
                         <span className="gem-team-index">{player.tripIndex == null ? "—" : Number(player.tripIndex).toFixed(1)}</span>
                       </div>
+                      <div className="gem-team-player-controls">
                       {renderTeeControl(player)}
-                      <div style={assignmentButtonWrapStyle}>
+                      <div className="gem-team-player-buttons" style={assignmentButtonWrapStyle}>
                         <button type="button" style={locked || index === 0 ? disabledSmallButtonStyle : smallButtonStyle}
                           onClick={() => movePlayerWithinTeam(team.roundTeamId, player.scorecardId, "up")}
-                          disabled={locked || index === 0}>Up</button>
+                          disabled={locked || index === 0} aria-label="Up" title="Move up">↑</button>
                         <button type="button" style={locked || index === sortedPlayers.length - 1 ? disabledSmallButtonStyle : smallButtonStyle}
                           onClick={() => movePlayerWithinTeam(team.roundTeamId, player.scorecardId, "down")}
-                          disabled={locked || index === sortedPlayers.length - 1}>Down</button>
+                          disabled={locked || index === sortedPlayers.length - 1} aria-label="Down" title="Move down">↓</button>
                         <button type="button" style={locked ? disabledSmallButtonStyle : smallButtonStyle}
                           onClick={() => removePlayerFromTeam(player.scorecardId, team.roundTeamId)}
-                          disabled={locked}>Remove</button>
+                          disabled={locked} title="Move to Unassigned Players">Remove</button>
+                      </div>
                       </div>
                     </div>
                   ))}

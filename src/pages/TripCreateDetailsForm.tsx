@@ -11,14 +11,7 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
   } = controller;
   return (
       <div style={sectionStyle}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "12px",
-            alignItems: "end",
-          }}
-        >
+        <div className="gem-create-details-grid">
           <label style={labelStyle} htmlFor="tripName">
             Event Name
             <input
@@ -67,30 +60,6 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
             />
           </label>
 
-          <label style={labelStyle} htmlFor="tripStartDate">
-            Event Start Date
-            <input
-              id="tripStartDate"
-              type="date"
-              value={tripStartDate}
-              onChange={(e) => setTripStartDate(e.target.value)}
-              style={formInputStyle}
-              disabled={loading || saving || initialized}
-            />
-          </label>
-
-          <label style={labelStyle} htmlFor="tripEndDate">
-            Event End Date
-            <input
-              id="tripEndDate"
-              type="date"
-              value={tripEndDate}
-              onChange={(e) => setTripEndDate(e.target.value)}
-              style={formInputStyle}
-              disabled={loading || saving || initialized}
-            />
-          </label>
-
           <label style={labelStyle} htmlFor="plannedRoundCount">
             Number of Rounds
             <input
@@ -118,6 +87,47 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
             />
           </label>
 
+          <div className="gem-create-date-range">
+          <label style={labelStyle} htmlFor="tripStartDate">
+            Event Start Date
+            <input
+              id="tripStartDate"
+              type="date"
+              value={tripStartDate}
+              onChange={(e) => setTripStartDate(e.target.value)}
+              style={formInputStyle}
+              disabled={loading || saving || initialized}
+            />
+          </label>
+
+          <label style={labelStyle} htmlFor="tripEndDate">
+            Event End Date
+            <input
+              id="tripEndDate"
+              type="date"
+              value={tripEndDate}
+              onChange={(e) => setTripEndDate(e.target.value)}
+              style={formInputStyle}
+              disabled={loading || saving || initialized}
+            />
+          </label>
+          </div>
+
+          <label className="gem-create-handicap-method" style={labelStyle} htmlFor="handicapMethod">
+            Event Handicap Method
+            <select
+              id="handicapMethod"
+              value={handicapMethod}
+              onChange={(e) => setHandicapMethod(e.target.value)}
+              style={formInputStyle}
+              disabled={loading || saving || initialized || !handicapsEnabled}
+            >
+              <option value="FROZEN_GHIN_INDEX">Frozen GHIN</option>
+              <option value="GHIN_HISTORY">GHIN History</option>
+              <option value="GHIN_PLUS_DB_SCORE_HISTORY">GHIN History + DB Score History</option>
+            </select>
+          </label>
+
           <label
             style={{
               ...labelStyle,
@@ -137,20 +147,6 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
             Scratch / no handicaps
           </label>
 
-          <label style={labelStyle} htmlFor="handicapMethod">
-            Event Handicap Method
-            <select
-              id="handicapMethod"
-              value={handicapMethod}
-              onChange={(e) => setHandicapMethod(e.target.value)}
-              style={formInputStyle}
-              disabled={loading || saving || initialized || !handicapsEnabled}
-            >
-              <option value="FROZEN_GHIN_INDEX">Frozen GHIN</option>
-              <option value="GHIN_HISTORY">GHIN History</option>
-              <option value="GHIN_PLUS_DB_SCORE_HISTORY">GHIN History + DB Score History</option>
-            </select>
-          </label>
         </div>
 
         <div
