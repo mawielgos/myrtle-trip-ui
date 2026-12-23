@@ -178,6 +178,10 @@ function TripOverviewPanel({
               Events
             </button>
 
+            <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/communications`)} disabled={pageBusy}>
+              Communications
+            </button>
+
             {!isTripStarted(trip.status) ? (
               <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/edit`)} disabled={pageBusy}>
                 Edit Event

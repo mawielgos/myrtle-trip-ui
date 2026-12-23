@@ -1,4 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import ParticipantPortalPage from "../pages/ParticipantPortalPage";
+import TripCommunicationsPage from "../pages/TripCommunicationsPage";
 import AppShell from "../components/layout/AppShell";
 import ScrollToTop from "../components/common/ScrollToTop";
 import TripsPage from "../pages/TripsPage";
@@ -38,11 +40,14 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/" element={<Navigate to="/trips" replace />} />
 
+        <Route path="/participant" element={<ParticipantPortalPage />} />
+
         <Route element={<AppShell />}>
           <Route path="/trips" element={<TripsPage />} />
           <Route path="/trips/new" element={<TripCreatePage />} />
           <Route path="/trips/:tripId/edit" element={<TripCreatePage />} />
           <Route path="/trips/:tripId" element={<TripDetailPage />} />
+          <Route path="/trips/:tripId/communications" element={<TripCommunicationsPage />} />
           <Route path="/trips/:tripId/players" element={<TripPlayerMaintenancePage />} />
           <Route
             path="/trips/:tripId/planned-rounds"

@@ -1,0 +1,49 @@
+.gem-participant-portal {
+  min-height: 100vh;
+  background: #f1f3f4;
+  color: #193448;
+  font-family: inherit;
+}
+.gem-participant-header { background: #122b3e; color: white; }
+.gem-participant-header-inner {
+  max-width: 920px;
+  margin: auto;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.gem-participant-logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #bea36b;
+  color: #122b3e;
+  font-weight: 800;
+}
+.gem-participant-main {
+  max-width: 920px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 28px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.gem-participant-main h1 { font-size: clamp(24px, 4vw, 34px); margin: 0 0 6px; }
+.gem-participant-main h2 { font-size: 20px; margin: 0 0 14px; }
+.gem-participant-main p { line-height: 1.5; margin: 4px 0; }
+.gem-participant-title { display: flex; flex-wrap: wrap; gap: 12px; align-items: start; justify-content: space-between; margin-bottom: 20px; }
+.gem-participant-panel { background: white; border: 1px solid #dce2e6; border-radius: 12px; padding: clamp(14px, 3vw, 22px); box-shadow: 0 4px 16px #142b3d0f; }
+.gem-participant-rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr)); gap: 12px; }
+.gem-participant-round { border: 1px solid #dce2e6; border-radius: 8px; padding: 12px; min-width: 0; }
+.gem-participant-round-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 14px; justify-content: space-between; color: #24546e; font-size: 15px; }
+.gem-participant-round h3 { margin: 10px 0 4px; font-size: 18px; }
+.gem-participant-main button { min-height: 44px; border-radius: 7px; border: 1px solid #2d6f9f; background: #2d6f9f; color: white; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.gem-participant-updated { padding-top: 12px; color: #52636f; font-size: 13px; }
+.gem-portal-link-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gem-portal-link-row input { flex: 1 1 260px; min-width: 0; }
+.gem-portal-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.gem-portal-actions button, .gem-portal-link-row button { min-height: 44px !important; }
+.gem-portal-message { margin: 12px 0; }
