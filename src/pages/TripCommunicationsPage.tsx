@@ -6,6 +6,7 @@ import { useAppDialog } from "../components/common/AppDialog";
 import { getPortalSettings, updatePortalSettings, type ParticipantPortalSettings } from "../api/participantPortalApi";
 import { buttonStyle, primaryButtonStyle, dangerButtonStyle, sectionStyle, pageContainerWideStyle, inputStyle, labelStyle, warningBoxStyle, errorBoxStyle, successBoxStyle } from "../styles/uiStyles";
 import "./ParticipantPortal.css";
+import DailyUpdateEmail from "./DailyUpdateEmail";
 
 type Action = "publish" | "replace-link" | "disable";
 
@@ -110,6 +111,7 @@ function Communications({ tripId }: { tripId: string }) {
       <div style={warningBoxStyle}>
         <strong>Development preview only.</strong> This link uses your current GEM address. Do not expose the existing administrator application to the internet or distribute the link to golfers yet.
       </div>
+      {settings && <DailyUpdateEmail key={`${settings.publishedAt}:${settings.accessToken}:${settings.enabled}`} tripId={tripId} eventName={settings.eventName} enabled={settings.enabled} />}
     </div>
   );
 }

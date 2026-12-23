@@ -1,0 +1,32 @@
+.gem-daily-fields { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 12px; margin: 16px 0 12px; }
+.gem-daily-fields label, .gem-daily-fields input, .gem-daily-recipient-heading + div { min-width: 0; }
+.gem-daily-fields input { display: block; width: 100%; margin-top: 4px; }
+.gem-daily-recipient-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.gem-daily-recipient-heading h3 { margin: 0; }
+.gem-daily-recipient-list { border: 1px solid #dbe3e6; border-radius: 8px; max-height: 280px; overflow: auto; margin: 8px 0 12px; }
+.gem-daily-recipient { display: grid; grid-template-columns: 24px minmax(130px, 1fr) minmax(180px, 1.5fr) auto; align-items: center; gap: 10px; padding: 9px 12px; overflow-wrap: anywhere; }
+.gem-daily-recipient:nth-child(even) { background: #f3f6f7; }
+.gem-daily-recipient small { color: #815900; }
+.gem-daily-preview { margin-top: 20px; border-top: 1px solid #dbe3e6; padding-top: 12px; }
+.gem-daily-preview h3 { margin: 0 0 8px; }
+.gem-daily-email-frame { display: block; border: 1px solid #dbe3e6; border-radius: 8px; width: 100%; height: 580px; margin: 12px 0; box-sizing: border-box; }
+.gem-daily-history { overflow-x: auto; margin-top: 8px; }
+.gem-daily-history table { width: 100%; border-collapse: collapse; text-align: left; }
+.gem-daily-history th, .gem-daily-history td { padding: 9px; border-bottom: 1px solid #dbe3e6; }
+.gem-daily-history th { background: #e5eff3; }
+@media (max-width: 650px) {
+  .gem-daily-fields { grid-template-columns: 1fr; }
+  .gem-daily-recipient { grid-template-columns: 24px minmax(0, 1fr); gap: 4px 8px; }
+  .gem-daily-recipient span, .gem-daily-recipient small { grid-column: 2; }
+  .gem-daily-history table { min-width: 510px; }
+}
+.gem-daily-viewer { width: min(960px, calc(100vw - 24px)); height: calc(100dvh - 32px); max-width: none; max-height: none; padding: 0; box-sizing: border-box; border: 1px solid #dbe3e6; border-radius: 12px; color: #17354a; }
+.gem-daily-viewer::backdrop { background: rgba(16, 38, 55, .65); }
+.gem-daily-viewer-inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.gem-daily-viewer-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; gap: 12px; background: #fff; border-bottom: 1px solid #dbe3e6; max-height: 48%; overflow: auto; flex-shrink: 0; }
+.gem-daily-viewer-header > div { min-width: 0; overflow-wrap: anywhere; }
+.gem-daily-viewer-header h2 { margin: 0 0 10px; }
+.gem-daily-viewer-header p { margin: 5px 0; }
+.gem-daily-viewer-header ul { margin: 5px 0; padding-left: 20px; }
+.gem-daily-viewer iframe { border: 0; width: 100%; flex: 1; min-height: 0; background: #f2f4f5; }
+.gem-daily-file { font-size: .9rem; overflow-wrap: anywhere; }

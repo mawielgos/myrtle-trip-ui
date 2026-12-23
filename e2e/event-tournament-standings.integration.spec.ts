@@ -26,6 +26,7 @@ test("persist round and tournament prizes through finalization, tie, winner corr
     await expect(page.getByRole("heading", { name: "Add Player" })).toBeVisible();
     await page.getByText("First Name", { exact: true }).locator("..").locator("input").fill("Playwright");
     await page.getByText("Last Name", { exact: true }).locator("..").locator("input").fill(lastName + suffix);
+    await page.getByText("Email", { exact: true }).locator("..").locator("input").fill(`gem-${token.toLowerCase()}-${suffix.toLowerCase()}@example.invalid`);
     await page.getByRole("button", { name: "Save Player" }).click();
     await expect(page).toHaveURL(/\/admin\/players\/\d+$/);
     return Number(new URL(page.url()).pathname.split("/").at(-1));
@@ -442,6 +443,44 @@ test("persist round and tournament prizes through finalization, tie, winner corr
   for (const standing of correctedPublication.content!.standings) {
     expect(standing.rows[0]).toMatchObject({ name: playerNames[0], position: 1, total: 148 });
   }
+  await test.step("Daily email standings use published results as of the selected date", async () => {
+    // The current publication contains both rounds (including the correction to round one).
+    // Preview only; no delivery attempt to any golfer.
+    const preview = async (date: string) => {
+      const response = await request.post(`/api/trips/${tripId}/daily-update/preview`, {
+        data: { date, subject: "Historical standings test", notes: "", playerIds },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+      return await response.json() as { html: string; text: string; warnings: string[] };
+    };
+    expect(correctedPublication).not.toHaveProperty("dailyStandings");
+    expect(correctedPublication.content).not.toHaveProperty("dailyStandings");
+
+    const before = await preview("2027-09-01");
+    expect(before.text).not.toContain("Tournament standings");
+
+    const historical = await preview("2027-09-02");
+    expect(historical.warnings).toEqual([]);
+    expect(historical.html).toContain("E2E Low Net");
+    expect(historical.html).toContain("E2E Low Gross");
+    const partial = historical.text.split("Tournament standings")[1]?.split("Tomorrow")[0];
+    expect(partial).toBeDefined();
+    expect(partial).toContain("Through 1 of 2 rounds");
+    expect(partial).toContain(`1 | ${playerNames[0]} | 76 | +4`);
+    expect(partial).toContain(`2 | ${playerNames[1]} | 78 | +6`);
+    expect(partial).not.toContain("Final leaderboard");
+    expect(partial).not.toContain("Won");
+    expect(partial).not.toContain(" | 148 | ");
+    expect(partial).not.toContain(" | 150 | ");
+
+    const final = await preview("2027-09-03");
+    expect(final.warnings).toEqual([]);
+    const standings = final.text.split("Tournament standings")[1];
+    expect(standings).toContain("Final leaderboard");
+    expect(standings).toContain(`1 | ${playerNames[0]} | 148 | +4 | $100.00`);
+    expect(standings).toContain(`1 | ${playerNames[0]} | 148 | +4 | $80.00`);
+    expect(standings).toContain(`2 | ${playerNames[1]} | 150 | +6 | $40.00`);
+  });
   await test.step("Repeated recalculation replaces rather than duplicates prize rows", async () => {
     for (let i = 0; i < 2; i++) {
       const recalculated = await request.post(`${prizePath}/recalculate`);
