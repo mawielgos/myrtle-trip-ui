@@ -314,7 +314,7 @@ const prizeTitleMetaStyle: CSSProperties = {
 
 const prizeSummaryGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
   gap: "10px",
   marginBottom: "14px",
 };
@@ -351,7 +351,7 @@ const prizeEventTitleStyle: CSSProperties = {
 
 const prizeEntryCardGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))",
   gap: "10px",
   padding: "12px",
 };

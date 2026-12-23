@@ -29,7 +29,7 @@ interface TripDetailHeaderProps {
 
 const metadataGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
   gap: "8px 16px",
   fontSize: "14px",
   color: "#444",

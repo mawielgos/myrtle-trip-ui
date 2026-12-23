@@ -42,7 +42,7 @@ export default function CourseAdminEditPage() {
           {successMessage}
         </div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(320px, 1fr)", gap: "16px", alignItems: "start" }}>
+      <div className="gem-split-layout" style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(320px, 1fr)", gap: "16px", alignItems: "start" }}>
         <CourseAdminInfoForm {...controller} />
         <CourseAdminTeePanel {...controller} />
       </div>

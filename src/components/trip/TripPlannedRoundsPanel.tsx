@@ -207,7 +207,7 @@ export default function TripPlannedRoundsPanel({
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))",
                         gap: "6px 16px",
                         fontSize: "13px",
                         color: "#555",

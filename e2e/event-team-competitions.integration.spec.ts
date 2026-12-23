@@ -631,3 +631,222 @@ test("archive and restore a completed event without altering finalized results o
   expect(await readScramble(f)).toEqual(before);
   await expectTeamResults(page, f, [scrambleResult(68, 1), scrambleResult(72, 2)]);
 });
+
+// Use a touch-only phone context, then resize the same context to ensure the
+// scorecard's layout can change without duplicating or losing any score inputs.
+test.describe("Responsive touch workflows", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  async function expectNoPageOverflow(page: Page) {
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )).toBeLessThanOrEqual(1);
+  }
+
+  test("2-Man Low Net: touch controls swap team partners and persist", async ({ page, request }) => {
+    const f = await createTeamRound(request, {
+      eventType: "TEAM_TWO_MAN_LOW_NET", format: "TWO_MAN_LOW_NET", name: "2-Man Low Net", teamSize: 2,
+    });
+    const ids = f.cards.map(card => card.playerId);
+    await page.goto(`/rounds/${f.roundId}/teams`);
+    const firstTeam = page.getByRole("article", { name: teamNames[0], exact: true });
+    const secondTeam = page.getByRole("article", { name: teamNames[1], exact: true });
+    const golfer = (id: number) => page.getByTestId(`team-player-${id}`);
+    const hold = page.getByRole("heading", { name: "Unassigned Players" }).locator("xpath=ancestor::section[1]");
+    await expect(firstTeam).toBeVisible();
+    await expect(golfer(ids[1]).getByTitle("Drag golfer")).toHaveCount(0);
+    await expectNoPageOverflow(page);
+    await golfer(ids[1]).getByRole("button", { name: "Remove", exact: true }).tap();
+    await expect(hold.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+    await golfer(ids[3]).getByRole("button", { name: "Remove", exact: true }).tap();
+    await expect(hold.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
+    await golfer(ids[3]).getByRole("combobox", { name: /^Assign / }).selectOption(String(f.teams[0].roundTeamId));
+    await expect(firstTeam.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
+    await golfer(ids[1]).getByRole("combobox", { name: /^Assign / }).selectOption(String(f.teams[1].roundTeamId));
+    await expect(secondTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+    const [saved] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === "PUT" &&
+        new URL(response.url()).pathname === `${f.roundPath}/teams`),
+      page.getByRole("button", { name: "Save Assignments", exact: true }).first().tap(),
+    ]);
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    await expect(page.getByRole("button", { name: "Saved", exact: true }).first()).toBeDisabled();
+    const expected = [[ids[0], ids[3]], [ids[2], ids[1]]];
+    expect((await f.readTeams()).map(team => team.players.map(player => player.playerId))).toEqual(expected);
+    expect((await f.readGroups()).flatMap(group => group.players.map(player => player.playerId))).toEqual(expected.flat());
+    await page.reload();
+    await expect(firstTeam.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
+    await expect(secondTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expectNoPageOverflow(page);
+  });
+
+  test("4-Man One-Two-Three: touch group assignment, scoring layouts and group-filtered scores persist", async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const f = await createTeamRound(request, {
+      eventType: "TEAM_ONE_TWO_THREE", format: "ONE_TWO_THREE", name: "One-Two-Three", teamSize: 4,
+    });
+    const ids = f.cards.map(card => card.playerId);
+    const expected = [[ids[0], ids[1], ids[2], ids[7]], [ids[4], ids[5], ids[6], ids[3]]];
+    await page.goto(`/rounds/${f.roundId}/groups`);
+    const firstGroup = page.getByRole("article", { name: "Group 1", exact: true });
+    const secondGroup = page.getByRole("article", { name: "Group 2", exact: true });
+    const golfer = (id: number) => page.getByTestId(`group-player-${id}`);
+    const hold = page.getByRole("heading", { name: "Unassigned Players" }).locator("xpath=ancestor::section[1]");
+    await expect(firstGroup).toBeVisible();
+    await expect(golfer(ids[3]).getByTitle("Drag golfer")).toHaveCount(0);
+    await expectNoPageOverflow(page);
+    await firstGroup.locator('input[type="time"]').fill("11:00");
+    await secondGroup.locator('input[type="time"]').fill("11:10");
+    await golfer(ids[3]).getByRole("button", { name: "Hold", exact: true }).tap();
+    await expect(hold.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+    await golfer(ids[7]).getByRole("combobox", { name: "Move to group" }).selectOption("1");
+    await expect(firstGroup.getByTestId(`group-player-${ids[7]}`)).toBeVisible();
+    await golfer(ids[3]).getByRole("combobox", { name: "Move to group" }).selectOption("2");
+    await expect(secondGroup.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+    const [groupSave] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === "PUT" &&
+        new URL(response.url()).pathname === `${f.roundPath}/groups`),
+      page.getByRole("button", { name: "Save Groups", exact: true }).first().tap(),
+    ]);
+    expect(groupSave.ok(), await groupSave.text()).toBeTruthy();
+    await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+    expect((await f.readGroups()).map(group => group.players.map(player => player.playerId))).toEqual(expected);
+    expect((await f.readTeams()).map(team => team.players.map(player => player.playerId))).toEqual(expected);
+    await page.reload();
+    await expect(firstGroup.getByTestId(`group-player-${ids[7]}`)).toBeVisible();
+    await expect(secondGroup.getByTestId(`group-player-${ids[3]}`)).toBeVisible();
+    await page.getByRole("button", { name: "Tee Sheet", exact: true }).first().tap();
+    await expect(page.getByRole("heading", { name: "Tee Sheet" })).toBeVisible();
+    const teeSheet = page.locator(".tee-sheet-card");
+    for (const [index, members] of expected.entries()) {
+      await expect(teeSheet.nth(index).locator("tbody tr td:first-child")).toHaveText(
+        members.map(id => f.cards.find(card => card.playerId === id)!.playerName),
+      );
+    }
+    await expectNoPageOverflow(page);
+
+    await page.goto(`/rounds/${f.roundId}/scoring`);
+    const table = page.locator(".scorecard-grid--players");
+    const row = page.locator(`#gem-player-score-${f.cards[0].scorecardId}`);
+    await expect(row).toBeVisible();
+    await expect(table.locator("thead")).toBeHidden();
+    await expect(row).toHaveCSS("display", "grid");
+    await expect(row.locator(".scorecard-score-input")).toHaveCount(18);
+    await expect(row.locator(".scorecard-score-input").first()).toHaveCSS("min-height", "44px");
+    await expectNoPageOverflow(page);
+    const cards = table.locator("tbody .scorecard-player-row");
+    const secondGroupRow = page.locator(`#gem-player-score-${f.cards[4].scorecardId}`);
+    const groupSelect = page.getByRole("combobox", { name: "Scoring group", exact: true });
+    const layoutSelect = page.getByRole("combobox", { name: "Scoring layout", exact: true });
+    await expect(cards).toHaveCount(4);
+    await expect(groupSelect.locator("option:checked")).toHaveText("Group 1 (4)");
+    await expect(page.locator(`#gem-player-score-${f.cards[7].scorecardId}`)).toBeVisible();
+    await expect(secondGroupRow).toHaveCount(0);
+    // Rotate while still using the automatic layout.
+    await page.setViewportSize({ width: 790, height: 1264 });
+    await expect(layoutSelect).toHaveValue("scorecards");
+    await expect(cards).toHaveCount(4);
+    await page.setViewportSize({ width: 1264, height: 790 });
+    await expect(layoutSelect).toHaveValue("grid");
+    await expect(row).toHaveCSS("display", "table-row");
+    await expect(table.locator("thead")).toBeVisible();
+    await expect(cards).toHaveCount(8);
+    await expectNoPageOverflow(page);
+    // Enter scores in the landscape grid, then switch to scorecards.
+    for (let h = 1; h <= 2; h++) {
+      await row.getByLabel(`${f.cards[0].playerName}, hole ${h}`, { exact: true }).fill(String(h + 3));
+    }
+    await page.setViewportSize({ width: 790, height: 1264 });
+    await expect(row).toHaveCSS("display", "grid");
+    await expect(row.getByLabel(`${f.cards[0].playerName}, hole 2`, { exact: true })).toHaveValue("5");
+    await page.setViewportSize({ width: 1264, height: 790 });
+    await expect(row).toHaveCSS("display", "table-row");
+    await layoutSelect.selectOption("scorecards");
+    await expect(row).toHaveCSS("display", "grid");
+    await expect(cards).toHaveCount(4);
+    await expect(row.getByLabel(`${f.cards[0].playerName}, hole 2`, { exact: true })).toHaveValue("5");
+    await groupSelect.selectOption({ label: "Group 2 (4)" });
+    await expect(row).toHaveCount(0);
+    await expect(secondGroupRow).toBeVisible();
+    await expect(page.locator(`#gem-player-score-${f.cards[3].scorecardId}`)).toBeVisible();
+    await secondGroupRow.getByLabel(`${f.cards[4].playerName}, hole 1`, { exact: true }).fill("6");
+    await groupSelect.selectOption("all");
+    await expect(cards).toHaveCount(8);
+    await groupSelect.selectOption({ label: "Group 1 (4)" });
+    await expect(row.getByLabel(`${f.cards[0].playerName}, hole 2`, { exact: true })).toHaveValue("5");
+    await layoutSelect.selectOption("grid");
+    await expect(row).toHaveCSS("display", "table-row");
+    await expect(secondGroupRow.getByLabel(`${f.cards[4].playerName}, hole 1`, { exact: true })).toHaveValue("6");
+    await layoutSelect.selectOption("scorecards");
+    await expect(groupSelect.locator("option:checked")).toHaveText("Group 1 (4)");
+    await expect(secondGroupRow).toHaveCount(0);
+    // Saving while group 2 is hidden must still save its score.
+    const [scoreSave] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === "PUT" &&
+        new URL(response.url()).pathname === `${f.roundPath}/scores/bulk`),
+      page.locator(".gem-mobile-score-jump").getByRole("button", { name: "Save Scores", exact: true }).tap(),
+    ]);
+    expect(scoreSave.ok(), await scoreSave.text()).toBeTruthy();
+    await expect(page.getByText("Scores saved.", { exact: true })).toBeVisible();
+    await expect(layoutSelect).toHaveValue("scorecards");
+    await expect(groupSelect.locator("option:checked")).toHaveText("Group 1 (4)");
+    await expect.poll(async () => {
+      const persisted = await (await ok(await request.get(`/api/scorecards/${f.cards[0].scorecardId}`))).json() as ScorecardDetail;
+      const other = await (await ok(await request.get(`/api/scorecards/${f.cards[4].scorecardId}`))).json() as ScorecardDetail;
+      return [...persisted.holes.slice(0, 2).map(hole => hole.strokes), other.holes[0].strokes];
+    }).toEqual([4, 5, 6]);
+    await page.reload();
+    await expect(layoutSelect).toHaveValue("grid");
+    await expect(row.getByLabel(`${f.cards[0].playerName}, hole 2`, { exact: true })).toHaveValue("5");
+    await expect(secondGroupRow.getByLabel(`${f.cards[4].playerName}, hole 1`, { exact: true })).toHaveValue("6");
+    await page.setViewportSize({ width: 790, height: 1264 });
+    await expect(layoutSelect).toHaveValue("scorecards");
+    await expect(cards).toHaveCount(4);
+    await expectNoPageOverflow(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(table.locator("thead")).toBeVisible();
+    await expect(row).toHaveCSS("display", "table-row");
+    await expect(cards).toHaveCount(8);
+    await expect(layoutSelect).toHaveCount(0);
+    await expect(row.getByLabel(`${f.cards[0].playerName}, hole 1`, { exact: true })).toHaveValue("4");
+    await expect(row.locator(".scorecard-score-input")).toHaveCount(18);
+  });
+
+  test("4-Man Scramble: mobile hole score entry persists and retains the desktop grid", async ({ page, request }) => {
+    const f = await createTeamRound(request, scramble(4));
+    // Start in a saved hole-by-hole mode with two complete teams.
+    await saveScramble(f, "HOLES", [filled(4), filled(5)]);
+    await page.goto(`/rounds/${f.roundId}/scoring`);
+    const row = page.locator(`#gem-team-score-${f.teams[0].roundTeamId}`);
+    await expect(row).toHaveCSS("display", "grid");
+    await expect(row.locator(".scorecard-score-input")).toHaveCount(18);
+    await expectNoPageOverflow(page);
+    const teamSelect = page.getByRole("combobox", { name: "Scoring team", exact: true });
+    const secondTeamRow = page.locator(`#gem-team-score-${f.teams[1].roundTeamId}`);
+    await expect(secondTeamRow).toHaveCount(0);
+    await teamSelect.selectOption({ label: teamNames[1] });
+    await expect(secondTeamRow).toBeVisible();
+    await secondTeamRow.getByLabel(`${teamNames[1]}, hole 18`, { exact: true }).fill("4");
+    await teamSelect.selectOption({ label: teamNames[0] });
+    await expect(secondTeamRow).toHaveCount(0);
+    await row.getByLabel(`${teamNames[0]}, hole 18`, { exact: true }).fill("3");
+    const [saved] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === "PUT" &&
+        new URL(response.url()).pathname === `${f.roundPath}/scramble-scores`),
+      page.locator(".gem-mobile-score-jump").getByRole("button", { name: "Save Scores", exact: true }).tap(),
+    ]);
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    expect((await readScramble(f)).teams.find(team => team.roundTeamId === f.teams[0].roundTeamId)?.holes).toEqual([...filled(4, 17), 3]);
+    expect((await readScramble(f)).teams.find(team => team.roundTeamId === f.teams[1].roundTeamId)?.holes).toEqual([...filled(5, 17), 4]);
+    await page.reload();
+    await expect(row.getByLabel(`${teamNames[0]}, hole 18`, { exact: true })).toHaveValue("3");
+    await page.setViewportSize({ width: 1264, height: 790 });
+    await expect(row).toHaveCSS("display", "table-row");
+    await expect(secondTeamRow.getByLabel(`${teamNames[1]}, hole 18`, { exact: true })).toHaveValue("4");
+    await expectNoPageOverflow(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(row).toHaveCSS("display", "table-row");
+    await expect(row.locator(".scorecard-score-input")).toHaveCount(18);
+  });
+});

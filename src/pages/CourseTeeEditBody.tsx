@@ -18,14 +18,14 @@ import type { CourseTeeEditPageData } from "./useCourseTeeEditPageData";
 
 const comboSourceSelectorStyle = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
   gap: "12px",
   marginTop: "12px",
 };
 
 const teeCapabilityPanelStyle = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
   gap: "12px",
   marginTop: "14px",
 };
@@ -47,7 +47,7 @@ const teeCapabilityHeaderStyle = {
 
 const teeCapabilityFieldsStyle = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))",
   gap: "10px",
 };
 
@@ -149,7 +149,7 @@ export default function CourseTeeEditBody({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: "12px",
                 alignItems: "end",
               }}

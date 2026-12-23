@@ -9,6 +9,7 @@ import {
 import { getRoundSetupStatus } from "../api/roundSetupApi";
 import { getTripRounds } from "../api/tripApi";
 import type {
+  RoundGroupResponse,
   RoundReadinessResponse,
   RoundStatus,
   RoundSetupStatusResponse,
@@ -66,6 +67,7 @@ export function useRoundScoringPageData(numericRoundId: number) {
   const [status, setStatus] = useState<RoundStatus | null>(null);
   const [eventRoundNumber, setEventRoundNumber] = useState<number | null>(null);
   const [readiness, setReadiness] = useState<RoundReadinessResponse | null>(null);
+  const [groups, setGroups] = useState<RoundGroupResponse[]>([]);
   const [rows, setRows] = useState<ScoreRow[]>([]);
   const [scrambleRows, setScrambleRows] = useState<ScrambleTeamRow[]>([]);
   const [scrambleEntryMode, setScrambleEntryMode] =
@@ -154,6 +156,7 @@ export function useRoundScoringPageData(numericRoundId: number) {
 
       // Publish the entire current snapshot together, only after its final
       // asynchronous read has completed.
+      setGroups(setup.groups?.groups ?? []);
       setDefaultRoundTeeId(nextDefaultRoundTeeId);
       setTeeOptions(nextTeeOptions);
       setStatus(roundStatus);
@@ -193,6 +196,7 @@ export function useRoundScoringPageData(numericRoundId: number) {
     status,
     eventRoundNumber,
     readiness,
+    groups,
     rows,
     setRows,
     scrambleRows,

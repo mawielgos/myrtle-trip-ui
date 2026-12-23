@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useUnsavedChangesWarning } from "../hooks/useUnsavedChangesWarning";
+import { useRoundScoringPresentation } from "../hooks/useRoundScoringPresentation";
 import { useRoundScoringPageData } from "../hooks/useRoundScoringPageData";
 import { useRoundScoringCommands } from "../hooks/useRoundScoringCommands";
 import { useRoundScoringInteractions } from "../hooks/useRoundScoringInteractions";
@@ -20,6 +21,7 @@ export default function RoundScoringPage() {
     status,
     eventRoundNumber,
     readiness,
+    groups,
     rows,
     setRows,
     scrambleRows,
@@ -126,6 +128,11 @@ export default function RoundScoringPage() {
     canFinalize,
   });
 
+  const presentation = useRoundScoringPresentation(
+    numericRoundId, rows, groups, scrambleRows, isScramble,
+    !isScramble || scrambleEntryMode === "HOLES",
+  );
+
   const confirmIfNeeded = useUnsavedChangesWarning(
     hasChanges && !saving && !finalizing,
   );
@@ -161,6 +168,7 @@ export default function RoundScoringPage() {
     <RoundScoringView
       status={status}
       eventRoundNumber={eventRoundNumber}
+      presentation={presentation}
       rows={rows}
       scrambleRows={scrambleRows}
       scrambleEntryMode={scrambleEntryMode}

@@ -124,7 +124,7 @@ export function useRoundScoringInteractions({
           (hole) => hole.trim() === "",
         );
 
-        if (firstBlankHoleIndex >= 0) {
+        if (firstBlankHoleIndex >= 0 && inputRefs.current[getInputKey(team.roundTeamId, firstBlankHoleIndex, "scramble")]) {
           focusInput(team.roundTeamId, firstBlankHoleIndex, "scramble");
           return;
         }
@@ -137,7 +137,7 @@ export function useRoundScoringInteractions({
         (hole, index) => isHoleOpenForRow(row, index) && hole.trim() === "",
       );
 
-      if (firstBlankHoleIndex >= 0) {
+      if (firstBlankHoleIndex >= 0 && inputRefs.current[getInputKey(row.scorecardId, firstBlankHoleIndex)]) {
         focusInput(row.scorecardId, firstBlankHoleIndex);
         return;
       }
@@ -384,6 +384,7 @@ export function useRoundScoringInteractions({
     }
 
     handledFocusRequestIdRef.current = focusRequestId;
+    if (typeof window.matchMedia === "function" && window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     const timer = window.setTimeout(() => {
       focusFirstBlankScoreInput();
     }, 75);

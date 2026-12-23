@@ -421,9 +421,9 @@ export default function TripRosterPanel({
                     <div className="gem-roster-editor-note">Unavailable in {player.unavailableRoundCount} round{player.unavailableRoundCount === 1 ? "" : "s"}</div>
                   ) : null}
                 </td>
-                <td className="gem-workflow-number">{formatHandicapIndex(player.handicapIndex)}</td>
+                <td data-label="Index" className="gem-workflow-number">{formatHandicapIndex(player.handicapIndex)}</td>
                   {usesFrozenIndexMethod ? (
-                    <td>
+                    <td data-label="Frozen Index" className="gem-roster-frozen-cell">
                       {tripLocked ? (
                         <strong>{player.frozenHandicapIndex == null ? "Not set" : formatHandicapIndex(player.frozenHandicapIndex)}</strong>
                       ) : (
@@ -465,7 +465,7 @@ export default function TripRosterPanel({
                   <td><span className={isEventUnavailable(player) || player.active === false ? "gem-participation-badge gem-participation-inactive" : "gem-participation-badge"}>
                     {player.active === false ? "Inactive" : formatParticipationStatus(player.participationStatus)}
                   </span></td>
-                  <td><div className="gem-roster-editor-actions">
+                  <td className="gem-roster-action-cell"><div className="gem-roster-editor-actions">
                     {isEventUnavailable(player) ? (
                       <button
                         type="button"

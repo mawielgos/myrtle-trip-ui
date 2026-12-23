@@ -18,7 +18,7 @@ export default function TournamentBasicsSection({ draft, isReadOnly, saving, han
           This event has a multi-round tournament
         </label>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "12px" }}>
           <label style={{ display: "grid", gap: "6px", fontWeight: 700 }}>
             Tournament Name
             <input
@@ -46,7 +46,7 @@ export default function TournamentBasicsSection({ draft, isReadOnly, saving, han
         <div style={{ marginTop: "16px" }}>
           <div style={{ fontWeight: 700, marginBottom: "8px" }}>Tournament Competitions</div>
           <div style={{ display: "grid", gap: "12px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "auto minmax(240px, 1fr)", gap: "8px 12px", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "8px 12px", alignItems: "center" }}>
               <input
                 type="checkbox"
                 checked={draft.lowNetEnabled}
@@ -66,7 +66,7 @@ export default function TournamentBasicsSection({ draft, isReadOnly, saving, han
               </label>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "auto minmax(240px, 1fr)", gap: "8px 12px", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "8px 12px", alignItems: "center" }}>
               <input
                 type="checkbox"
                 checked={draft.lowGrossEnabled}

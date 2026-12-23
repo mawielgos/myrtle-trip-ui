@@ -51,14 +51,14 @@ const summaryLabelStyle: CSSProperties = { fontSize: "12px", color: "#666", marg
 const summarySubValueStyle: CSSProperties = { marginTop: "4px", fontSize: "12px", color: "#666" };
 const tableWrapStyle: CSSProperties = { overflowX: "auto" };
 const withdrawnTeamBadgeStyle: CSSProperties = { display: "inline-block", marginLeft: "6px", padding: "1px 5px", borderRadius: "999px", fontSize: "10px", lineHeight: 1.4, fontWeight: 800, color: "#8a1c1c", background: "#fde8e8", border: "1px solid #f5b5b5", verticalAlign: "middle" };
-const scrambleSummaryStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "12px" };
+const scrambleSummaryStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "12px" };
 const scrambleTeamCardStyle: CSSProperties = { border: "1px solid #d5d9de", borderRadius: "10px", overflow: "hidden", background: "#fff" };
 const scrambleTeamHeaderStyle: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", padding: "12px 14px", background: "#f7f8fa", borderBottom: "1px solid #e1e4e8" };
 const scrambleTeamNameStyle: CSSProperties = { fontSize: "16px", fontWeight: 800 };
 const scrambleTeamTotalStyle: CSSProperties = { fontSize: "22px", fontWeight: 800, lineHeight: 1 };
 const scrambleCardBodyStyle: CSSProperties = { padding: "12px 14px" };
 const mutedTextStyle: CSSProperties = { fontSize: "12px", color: "#666" };
-const holeScorePillRowStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(44px, 1fr))", gap: "6px", marginTop: "12px" };
+const holeScorePillRowStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 44px), 1fr))", gap: "6px", marginTop: "12px" };
 const holeScorePillStyle: CSSProperties = { border: "1px solid #dfe3e8", borderRadius: "7px", padding: "5px 4px", textAlign: "center", background: "#fafafa" };
 
 export default function RoundResultsScorePanels({ results, viewState }: RoundResultsScorePanelsProps) {

@@ -20,6 +20,8 @@ import {
   sortTeams,
 } from "../../pages/roundTeamAssignmentLogic";
 
+import { useTouchOnly } from "../../hooks/useTouchOnly";
+
 const mutedTextStyle: React.CSSProperties = { color: "#666" };
 
 const smallButtonStyle: React.CSSProperties = {
@@ -121,6 +123,7 @@ export default function RoundTeamAssignmentTables({
   handleParticipationChange,
   renderTeamExceptionControl,
 }: Props) {
+  const touchOnly = useTouchOnly();
   const dragged = useRef<{ scorecardId: number; teamId: number | null } | null>(null);
   const [dropTarget, setDropTarget] = useState<number | "hold" | null>(null);
   const locked = teamStructureLocked || saving;
@@ -131,7 +134,7 @@ export default function RoundTeamAssignmentTables({
   }
 
   function startDrag(event: DragEvent<HTMLElement>, player: RoundTeamPlayer, teamId: number | null) {
-    if (locked) {
+    if (locked || touchOnly) {
       event.preventDefault();
       return;
     }
@@ -141,7 +144,7 @@ export default function RoundTeamAssignmentTables({
   }
 
   function dragHandle() {
-    return !locked && (
+    return !locked && !touchOnly && (
       <span className="gem-team-drag-handle" title="Drag golfer" aria-hidden="true" draggable>⋮⋮</span>
     );
   }
@@ -232,7 +235,7 @@ export default function RoundTeamAssignmentTables({
   function renderUnassignedPlayer(player: RoundTeamPlayer): ReactNode {
     return (
       <div key={player.scorecardId} className="gem-team-player gem-team-unassigned-player" data-testid={`team-player-${player.playerId}`}>
-        <div className="gem-team-player-name" draggable={!locked}
+        <div className="gem-team-player-name" draggable={!locked && !touchOnly}
           onDragStart={event => startDrag(event, player, null)}
           onDragEnd={clearDrag}>
           {dragHandle()}
@@ -286,7 +289,7 @@ export default function RoundTeamAssignmentTables({
         </div>
         {(!locked || unassignedPlayers.length === 0) && (
           <div className="gem-team-empty" data-testid="team-hold-drop">
-            {locked ? "No unassigned players." : "Drop golfers here to hold"}
+            {locked ? "No unassigned players." : touchOnly ? "Use Remove to move a golfer here, then Assign to team." : "Drop golfers here to hold"}
           </div>
         )}
         {unassignedPlayers.length > 0 && (
@@ -343,7 +346,7 @@ export default function RoundTeamAssignmentTables({
           <h2>Teams</h2>
           <span className="gem-team-capacity">{teams.length} teams</span>
         </div>
-        {!locked && <p className="gem-team-help">Drag golfers through Unassigned Players to change teams, or use the assignment and reorder controls. Save when finished.</p>}
+        {!locked && <p className="gem-team-help">{touchOnly ? "Tap Remove to free a team spot, then choose Assign to team in Unassigned Players. Save when finished." : "Drag golfers through Unassigned Players to change teams, or use the assignment and reorder controls. Save when finished."}</p>}
         {teams.length === 0 ? (
           <div style={mutedTextStyle}>No teams found.</div>
         ) : (
@@ -365,7 +368,7 @@ export default function RoundTeamAssignmentTables({
                   </header>
                   {sortedPlayers.map((player, index) => (
                     <div className="gem-team-player" key={player.scorecardId} data-testid={`team-player-${player.playerId}`}>
-                      <div className="gem-team-player-name" draggable={!locked}
+                      <div className="gem-team-player-name" draggable={!locked && !touchOnly}
                         onDragStart={event => startDrag(event, player, team.roundTeamId)}
                         onDragEnd={clearDrag}>
                         {dragHandle()}
@@ -389,7 +392,7 @@ export default function RoundTeamAssignmentTables({
                       </div>
                     </div>
                   ))}
-                  {sortedPlayers.length < expectedTeamSize && <div className="gem-team-empty">{locked ? "Unfilled team spots" : "Drop golfer here"}</div>}
+                  {sortedPlayers.length < expectedTeamSize && <div className="gem-team-empty">{locked ? "Unfilled team spots" : touchOnly ? "Open spot" : "Drop golfer here"}</div>}
                   {sortedPlayers.length > 0 && <div className="gem-team-exception">{renderTeamExceptionControl(team)}</div>}
                 </article>
               );

@@ -46,7 +46,7 @@ const readiness: RoundReadinessResponse = {
 };
 const setup: RoundSetupStatusResponse = {
   roundId: 28, round: status, readiness,
-  groups: { roundId: 28, groups: [] },
+  groups: { roundId: 28, groups: [{ groupId: 100, groupNumber: 1, players: [{ playerId: 46, playerName: "Test Player", seatOrder: 1 }] }] },
   teamAssignment: { roundId: 28, defaultRoundTeeId: 1, teeOptions: [], teams: [], unassignedPlayers: [] },
 };
 const card: RoundScorecardSummary = {
@@ -89,6 +89,7 @@ describe("Round Scoring page load ordering", () => {
     expect(getRoundStatus).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.rows[0].holes[0]).toBe("");
+    expect(result.current.groups).toEqual(setup.groups.groups);
     expect(result.current.focusRequestId).toBe(1);
     const initialSnapshot = result.current.initialRowsSnapshot;
 

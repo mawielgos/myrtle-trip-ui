@@ -15,7 +15,7 @@ interface RoundReadinessPanelProps {
 
 const statusGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(90px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 90px), 1fr))",
   gap: "8px",
   marginTop: "12px",
 };

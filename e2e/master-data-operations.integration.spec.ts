@@ -127,3 +127,43 @@ test("course master hole updates are atomic and active course and tee catalog fi
   await expect(courseRow).toHaveCount(1);
   await expect(courseRow.getByRole("cell", { name: "Revised E2E Location", exact: true })).toBeVisible();
 });
+
+test.describe("Responsive master data", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("phone player cards preserve search, sort, actions and desktop table", async ({ page, request }) => {
+    const token = unique();
+    const names = ["Alpha", "Zulu"].map(name => `Playwright ${name} ${token}`);
+    for (const displayName of names) {
+      await ok(await request.post("/api/players", { data: {
+        firstName: "Playwright", lastName: displayName.slice("Playwright ".length),
+        displayName, gender: "M", active: true,
+      } }));
+    }
+
+    await page.goto("/admin/players");
+    await page.getByPlaceholder("Search players by name, gender, email, GHIN, cell, method, or ID").fill(token);
+    const table = page.locator(".gem-master-table");
+    const cards = table.locator("tbody tr");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveCSS("display", "grid");
+    await expect(table.locator("thead")).toBeHidden();
+    await expect(cards.locator(".gem-master-name strong")).toHaveText(names);
+    await expect(page.getByLabel("Sort players by")).toHaveValue("name");
+    await page.getByRole("button", { name: "Reverse players sort" }).tap();
+    await expect(cards.locator(".gem-master-name strong")).toHaveText([...names].reverse());
+    await expect(cards.first().getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await expect(cards.first().getByRole("button", { name: "Deactivate", exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+    // Resizing preserves the same sort state and DOM rows, not a separate copy of the data.
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(cards.first()).toHaveCSS("display", "grid");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(table.locator("thead")).toBeVisible();
+    await expect(cards.first()).toHaveCSS("display", "table-row");
+    await expect(cards.locator(".gem-master-name strong")).toHaveText([...names].reverse());
+    await expect(page.getByRole("columnheader", { name: "Player" })).toHaveAttribute("aria-sort", "descending");
+  });
+});

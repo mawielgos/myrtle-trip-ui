@@ -218,7 +218,7 @@ export default function RoundScrambleScoringSection(props: Props) {
             );
 
             return (
-              <tr key={team.roundTeamId} className="scorecard-player-row">
+              <tr key={team.roundTeamId} id={`gem-team-score-${team.roundTeamId}`} className="scorecard-player-row">
                 <td
                   className="scorecard-player-cell"
                   style={{
@@ -257,6 +257,7 @@ export default function RoundScrambleScoringSection(props: Props) {
                 {team.holes.slice(0, 9).map((hole, index) => (
                   <td
                     key={`scramble-front-${team.roundTeamId}-${index}`}
+                    data-label={`Hole ${index + 1}`} data-par={headerHoles[index]?.par ?? undefined}
                     className="scorecard-score-cell"
                     style={holeCellStyle}
                   >
@@ -269,6 +270,7 @@ export default function RoundScrambleScoringSection(props: Props) {
                           "scramble",
                         )
                       }
+                      aria-label={`${team.teamName}, hole ${index + 1}`}
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
@@ -297,7 +299,7 @@ export default function RoundScrambleScoringSection(props: Props) {
                     />
                   </td>
                 ))}
-                <td className="scorecard-summary-cell" style={subtotalCellStyle}>
+                <td className="scorecard-summary-cell" style={subtotalCellStyle} data-label="OUT">
                   {outTotal > 0 ||
                   team.holes.slice(0, 9).some((hole) => hole !== "")
                     ? outTotal
@@ -306,6 +308,7 @@ export default function RoundScrambleScoringSection(props: Props) {
                 {team.holes.slice(9, 18).map((hole, index) => (
                   <td
                     key={`scramble-back-${team.roundTeamId}-${index}`}
+                    data-label={`Hole ${index + 10}`} data-par={headerHoles[index + 9]?.par ?? undefined}
                     className="scorecard-score-cell"
                     style={holeCellStyle}
                   >
@@ -318,6 +321,7 @@ export default function RoundScrambleScoringSection(props: Props) {
                           "scramble",
                         )
                       }
+                      aria-label={`${team.teamName}, hole ${index + 10}`}
                       type="text"
                       inputMode="numeric"
                       pattern="[0-9]*"
@@ -346,13 +350,13 @@ export default function RoundScrambleScoringSection(props: Props) {
                     />
                   </td>
                 ))}
-                <td className="scorecard-summary-cell" style={subtotalCellStyle}>
+                <td className="scorecard-summary-cell" style={subtotalCellStyle} data-label="IN">
                   {inTotal > 0 ||
                   team.holes.slice(9, 18).some((hole) => hole !== "")
                     ? inTotal
                     : ""}
                 </td>
-                <td className="scorecard-summary-cell" style={subtotalCellStyle}>
+                <td className="scorecard-summary-cell" style={subtotalCellStyle} data-label="Total">
                   {total > 0 || team.holes.some((hole) => hole !== "")
                     ? total
                     : ""}

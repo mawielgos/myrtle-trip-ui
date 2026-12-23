@@ -225,7 +225,7 @@ export default function RoundResultsPageShell({
 const titleMetaStyle: CSSProperties = { marginTop: "8px", color: "#555", display: "flex", gap: "8px 14px", flexWrap: "wrap", fontSize: "14px" };
 const badgeRowStyle: CSSProperties = { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" };
 const badgeStyle: CSSProperties = { display: "inline-flex", alignItems: "center", height: "30px", padding: "0 10px", borderRadius: "999px", border: "1px solid #d5d9de", background: "#f7f8fa", fontSize: "13px", fontWeight: 600, color: "#333" };
-const summaryGridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px" };
+const summaryGridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: "12px" };
 const summaryCardStyle: CSSProperties = { border: "1px solid #d5d9de", borderRadius: "8px", padding: "10px 12px", background: "#fafafa" };
 const summaryLabelStyle: CSSProperties = { fontSize: "12px", color: "#666", marginBottom: "4px", fontWeight: 600 };
 const summaryValueStyle: CSSProperties = { fontSize: "20px", fontWeight: 700, lineHeight: 1.15 };

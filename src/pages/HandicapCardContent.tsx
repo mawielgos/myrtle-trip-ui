@@ -13,7 +13,7 @@ type HandicapCardController = ReturnType<typeof useHandicapCardController>;
 
 const metricGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))",
   gap: "10px",
   marginBottom: "14px",
 };

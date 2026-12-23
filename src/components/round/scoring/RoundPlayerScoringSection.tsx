@@ -430,6 +430,7 @@ export default function RoundPlayerScoringSection(props: Props) {
           return (
             <tr
               key={row.scorecardId}
+              id={`gem-player-score-${row.scorecardId}`}
               className={[
                 "scorecard-player-row",
                 startsNewTeam ? "scorecard-team-start" : "",
@@ -546,23 +547,24 @@ export default function RoundPlayerScoringSection(props: Props) {
                 </div>
               </td>
 
-              <td className="scorecard-meta-cell">{row.teamName ?? ""}</td>
-              <td className="scorecard-meta-cell scorecard-tee-cell">{renderTeeSelector(row)}</td>
+              <td className="scorecard-meta-cell" data-label="Team">{row.teamName ?? ""}</td>
+              <td className="scorecard-meta-cell scorecard-tee-cell" data-label="Tee">{renderTeeSelector(row)}</td>
               <td
-                className="scorecard-meta-cell"
+                className="scorecard-meta-cell" data-label="Index"
                 title={row.handicapLabel ?? undefined}
               >
                 {formatTripIndex(row.tripIndex)}
               </td>
-              <td className="scorecard-meta-cell">{row.courseHandicap ?? ""}</td>
-              <td className="scorecard-meta-cell">{row.playingHandicap ?? ""}</td>
+              <td className="scorecard-meta-cell" data-label="CH">{row.courseHandicap ?? ""}</td>
+              <td className="scorecard-meta-cell" data-label="PH">{row.playingHandicap ?? ""}</td>
 
               {row.holes.slice(0, 9).map((hole, index) => (
-                <td key={`front-${index}`} className="scorecard-score-cell" style={holeCellStyle}>
+                <td key={`front-${index}`} data-label={`Hole ${index + 1}`} data-par={row.holeMeta[index]?.par ?? undefined} data-hcp={row.holeMeta[index]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
                   <input
                     ref={(element) =>
                       setInputRef(row.scorecardId, index, element)
                     }
+                    aria-label={`${row.playerName}, hole ${index + 1}`}
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
@@ -602,7 +604,7 @@ export default function RoundPlayerScoringSection(props: Props) {
                 </td>
               ))}
 
-              <td className="scorecard-summary-cell" style={compactSubtotalCellStyle}>
+              <td className="scorecard-summary-cell" style={compactSubtotalCellStyle} data-label="OUT">
                 {outTotal > 0 ||
                 row.holes.slice(0, 9).some((hole) => hole !== "")
                   ? outTotal
@@ -610,11 +612,12 @@ export default function RoundPlayerScoringSection(props: Props) {
               </td>
 
               {row.holes.slice(9, 18).map((hole, index) => (
-                <td key={`back-${index}`} className="scorecard-score-cell" style={holeCellStyle}>
+                <td key={`back-${index}`} data-label={`Hole ${index + 10}`} data-par={row.holeMeta[index + 9]?.par ?? undefined} data-hcp={row.holeMeta[index + 9]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
                   <input
                     ref={(element) =>
                       setInputRef(row.scorecardId, index + 9, element)
                     }
+                    aria-label={`${row.playerName}, hole ${index + 10}`}
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
@@ -661,7 +664,7 @@ export default function RoundPlayerScoringSection(props: Props) {
                 </td>
               ))}
 
-              <td className="scorecard-summary-cell" style={compactSubtotalCellStyle}>
+              <td className="scorecard-summary-cell" style={compactSubtotalCellStyle} data-label="IN">
                 {inTotal > 0 ||
                 row.holes.slice(9, 18).some((hole) => hole !== "")
                   ? inTotal
@@ -669,7 +672,7 @@ export default function RoundPlayerScoringSection(props: Props) {
               </td>
 
               <td
-                className="scorecard-summary-cell scorecard-total-cell"
+                className="scorecard-summary-cell scorecard-total-cell" data-label="Total"
                 style={{
                   ...compactTotalCellStyle,
                   fontSize: totalDisplay.includes("(") ? "0.72rem" : undefined,
@@ -684,7 +687,7 @@ export default function RoundPlayerScoringSection(props: Props) {
                 {totalDisplay}
               </td>
               <td
-                className="scorecard-summary-cell scorecard-post-cell"
+                className="scorecard-summary-cell scorecard-post-cell" data-label="Post"
                 style={{
                   ...compactPostCellStyle,
                   fontSize: postingAdjustedScore.startsWith("No")
@@ -702,7 +705,7 @@ export default function RoundPlayerScoringSection(props: Props) {
               >
                 {postingAdjustedScore}
               </td>
-              <td className="scorecard-summary-cell" style={compactSubtotalCellStyle}>{netDisplay}</td>
+              <td className="scorecard-summary-cell" style={compactSubtotalCellStyle} data-label="Net">{netDisplay}</td>
             </tr>
           );
         })}

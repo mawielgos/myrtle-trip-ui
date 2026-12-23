@@ -44,6 +44,7 @@ export default function PlayerEditDialog({
           boxShadow: "0 18px 45px rgba(0, 0, 0, 0.22)",
           overflow: "hidden",
         }}
+        className="gem-player-edit-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="player-edit-dialog-title"
@@ -94,6 +95,7 @@ export default function PlayerEditDialog({
 
           {!loading ? (
             <div
+              className="gem-split-layout"
               style={{
                 display: "grid",
                 gridTemplateColumns: "minmax(0, 2fr) minmax(260px, 1fr)",
@@ -108,7 +110,7 @@ export default function PlayerEditDialog({
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))",
                       gap: "12px 16px",
                     }}
                   >

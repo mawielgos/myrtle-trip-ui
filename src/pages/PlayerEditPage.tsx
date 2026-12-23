@@ -49,6 +49,7 @@ export default function PlayerEditPage() {
       {saveMessage ? <div style={successBoxStyle}>{saveMessage}</div> : null}
 
       <div
+        className="gem-split-layout"
         style={{
           display: "grid",
           gridTemplateColumns: "minmax(0, 2fr) minmax(280px, 1fr)",

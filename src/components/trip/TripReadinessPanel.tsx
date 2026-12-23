@@ -47,6 +47,7 @@ export default function TripReadinessPanel({
       </div>
 
       <div
+        className="gem-split-layout"
         style={{
           display: "grid",
           gridTemplateColumns: "minmax(0, 1fr) minmax(220px, 260px)",

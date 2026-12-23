@@ -17,6 +17,7 @@ import {
   type UiPlayer,
 } from "./roundGroupsLogic";
 import "./RoundGroupsBody.css";
+import { useTouchOnly } from "../hooks/useTouchOnly";
 
 type Props = {
   data: ReturnType<typeof useRoundGroupsPageData>;
@@ -52,6 +53,7 @@ export default function RoundGroupsBody({
   const { saving, handleParticipationChange, handleSave } = commands;
   const editingDisabled = readOnly || saving;
   const assignmentDisabled = editingDisabled || teamsStepRequired;
+  const touchOnly = useTouchOnly();
   const draggedIdRef = useRef<number | null>(null);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -64,7 +66,7 @@ export default function RoundGroupsBody({
   }
 
   function startDrag(event: DragEvent<HTMLElement>, player: UiPlayer) {
-    if (assignmentDisabled) {
+    if (assignmentDisabled || touchOnly) {
       event.preventDefault();
       return;
     }
@@ -167,7 +169,7 @@ export default function RoundGroupsBody({
         aria-label="Move to group"
         title={`Move ${player.playerName} to another group`}
         value=""
-        disabled={editingDisabled || (!source && !orderedGroups.some(group => group.players.length < 4))}
+        disabled={assignmentDisabled || (!source && !orderedGroups.some(group => group.players.length < 4))}
         onChange={event => {
           const value = event.target.value;
           if (source && (value === "up" || value === "down")) {
@@ -201,8 +203,8 @@ export default function RoundGroupsBody({
         role="row"
         key={player.playerId}
         data-testid={`group-player-${player.playerId}`}
-        className={`gem-group-player${assignmentDisabled ? "" : " gem-draggable"}${draggedId === player.playerId ? " gem-dragging" : ""}${insertClass}`}
-        draggable={!assignmentDisabled}
+        className={`gem-group-player${assignmentDisabled || touchOnly ? "" : " gem-draggable"}${draggedId === player.playerId ? " gem-dragging" : ""}${insertClass}`}
+        draggable={!assignmentDisabled && !touchOnly}
         onDragStart={event => startDrag(event, player)}
         onDragEnd={clearDrag}
         onDragOver={groupNumber == null ? undefined : event => {
@@ -216,7 +218,7 @@ export default function RoundGroupsBody({
       >
         <td role="cell">
           <div className="gem-player-identity">
-            {!assignmentDisabled && <span className="gem-drag-handle" draggable={!assignmentDisabled} aria-hidden="true" title="Drag golfer">⋮⋮</span>}
+            {!assignmentDisabled && !touchOnly && <span className="gem-drag-handle" draggable={!assignmentDisabled && !touchOnly} aria-hidden="true" title="Drag golfer">⋮⋮</span>}
             {group && <span className="gem-seat-number">{index + 1}</span>}
             <strong>{player.playerName}</strong>
             <span className="gem-player-index" title="Handicap Index">{formatIndex(player.tripIndex)}</span>
@@ -305,14 +307,14 @@ export default function RoundGroupsBody({
             <h2 id="gem-unassigned-heading">Unassigned Players</h2>
             <span className="gem-count">{unassignedPlayers.length}</span>
           </header>
-          {!readOnly && unassignedPlayers.length > 0 && <p className="gem-panel-hint">{teamsStepRequired ? "Assign players on the Teams page." : "Drag a golfer to a group when a spot is available."}</p>}
+          {!readOnly && unassignedPlayers.length > 0 && <p className="gem-panel-hint">{teamsStepRequired ? "Assign players on the Teams page." : touchOnly ? "Use Move to assign a golfer to an open group." : "Drag a golfer to a group when a spot is available."}</p>}
           <div className="gem-hold-list">
             {unassignedPlayers.length ? (
               <table role="table" className="gem-player-table gem-hold-table" aria-label="Unassigned golfers"><tbody role="rowgroup">
                 {unassignedPlayers.map(player => renderPlayerRow(player))}
               </tbody></table>
             ) : (
-              <div className="gem-empty-hold">{readOnly || teamsStepRequired ? "No unassigned players." : "Drop golfers here to hold"}</div>
+              <div className="gem-empty-hold">{readOnly || teamsStepRequired ? "No unassigned players." : touchOnly ? "Use Hold to free a spot in a group." : "Drop golfers here to hold"}</div>
             )}
           </div>
         </section>
@@ -373,7 +375,7 @@ export default function RoundGroupsBody({
                     {players.map((player, index) => renderPlayerRow(player, group, index, players.length))}
                     {Array.from({ length: Math.max(0, 4 - players.length) }, (_, index) => (
                       <tr key={`empty-${index}`} className={`gem-empty-slot${dropTarget?.group === group.groupNumber && dropTarget.allowed && dropTarget.index === players.length && index === 0 ? " gem-insert-before" : ""}`}>
-                        <td><span className="gem-seat-number">{players.length + index + 1}</span>{readOnly || teamsStepRequired ? "Open spot" : "Drop golfer here"}</td>
+                        <td><span className="gem-seat-number">{players.length + index + 1}</span>{readOnly || teamsStepRequired ? "Open spot" : touchOnly ? "Open spot" : "Drop golfer here"}</td>
                       </tr>
                     ))}
                   </tbody></table>

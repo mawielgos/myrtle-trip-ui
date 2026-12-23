@@ -14,7 +14,7 @@ const mutedTextStyle: React.CSSProperties = { color: "#666" };
 
 const configGridStyle: React.CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
   gap: "12px",
   alignItems: "end",
 };

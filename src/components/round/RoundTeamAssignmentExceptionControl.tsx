@@ -26,7 +26,7 @@ const smallButtonStyle: React.CSSProperties = {
 
 const inlineFieldGridStyle: React.CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))",
   gap: "8px",
   alignItems: "end",
 };

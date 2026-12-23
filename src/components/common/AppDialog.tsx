@@ -182,12 +182,13 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
         <div style={overlayStyle} role="presentation" onMouseDown={() => closeDialog(false)}>
           <div
             style={dialogStyle}
+            className="gem-confirm-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="app-dialog-title"
             onMouseDown={(event) => event.stopPropagation()}
           >
-            <div style={bodyStyle}>
+            <div className="gem-confirm-dialog-body" style={bodyStyle}>
               <div style={titleRowStyle}>
                 <span
                   style={{
@@ -214,7 +215,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
                 </div>
               </div>
             </div>
-            <div style={footerStyle}>
+            <div className="gem-dialog-footer" style={footerStyle}>
               {request.kind === "confirm" ? (
                 <button type="button" style={secondaryButtonStyle} onClick={() => closeDialog(false)}>
                   {request.cancelText}

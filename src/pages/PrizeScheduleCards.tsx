@@ -46,7 +46,7 @@ const prizeMetaStyle = {
 
 export default function PrizeScheduleCards({ schedules, amountInputs, placesPaidInputs, prizeSetupReadOnly, saving, updateGameName, updatePlacesPaid, updatePayoutAmount }: Props) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(430px, 1fr))", gap: "16px", alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 430px), 1fr))", gap: "16px", alignItems: "start" }}>
         {schedules.map((schedule, scheduleIndex) => {
           const totalListed = schedule.payouts.reduce((sum, payout) => {
             const inputValue =
@@ -64,7 +64,7 @@ export default function PrizeScheduleCards({ schedules, amountInputs, placesPaid
 
           return (
             <div key={schedule.gameKey} style={prizeCardStyle}>
-              <div style={prizeCardTopGridStyle}>
+              <div className="gem-prize-card-fields" style={prizeCardTopGridStyle}>
                 <div>
                   <label style={prizeFieldLabelStyle}>
                     {getScheduleNameLabel(schedule)}
@@ -127,7 +127,7 @@ export default function PrizeScheduleCards({ schedules, amountInputs, placesPaid
                     style={{
                       display: "grid",
                       gridTemplateColumns:
-                        "repeat(auto-fit, minmax(190px, 1fr))",
+                        "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
                       columnGap: "16px",
                       rowGap: "4px",
                     }}
