@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { getPublishedEvent, type PublishedEvent } from "../api/participantPortalApi";
+import ParticipantPublishedContent, { type PortalNavigation } from "./ParticipantPublishedContent";
 import "./ParticipantPortal.css";
 
 function formatDate(date: string) {
@@ -27,6 +28,7 @@ type ViewState =
 function ParticipantEventView({ token }: { token: string }) {
   const valid = /^[A-Za-z0-9_-]{43}$/.test(token);
   const [requestNumber, setRequestNumber] = useState(0);
+  const [navigation, setNavigation] = useState<PortalNavigation>({ view: "schedule" });
   const [state, setState] = useState<ViewState>({ kind: valid ? "loading" : "unavailable" });
   useEffect(() => {
     if (!valid) return;
@@ -75,22 +77,8 @@ function ParticipantEventView({ token }: { token: string }) {
                 </div>
                 <button onClick={refresh}>Refresh</button>
               </div>
-              <section className="gem-participant-panel">
-                <h2>Round Schedule</h2>
-                {state.event.rounds.length === 0 ? <p>No rounds have been published yet.</p> :
-                  <div className="gem-participant-rounds">
-                    {state.event.rounds.map(round => (
-                      <article className="gem-participant-round" key={round.roundNumber}>
-                        <div className="gem-participant-round-heading">
-                          <strong>Round {round.roundNumber}</strong>
-                          <span>{formatDate(round.roundDate)}</span>
-                        </div>
-                        <h3>{round.courseName}</h3>
-                        {round.competitionLabel && <p>{round.competitionLabel}</p>}
-                      </article>
-                    ))}
-                  </div>}
-              </section>
+              <ParticipantPublishedContent event={state.event} navigation={navigation}
+                onNavigate={setNavigation} formatDate={formatDate} />
               <p className="gem-participant-updated">Published {new Date(state.event.publishedAt).toLocaleString("en-US")}</p>
             </>
           )}

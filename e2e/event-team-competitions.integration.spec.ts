@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type APIResponse, type Page } fro
 import { randomUUID } from "node:crypto";
 import type { RoundReadinessResponse, RoundScorecardSummary, ScorecardDetail, RoundScrambleScoreResponse } from "../src/types/round";
 import type { RoundEventType, RoundEventsResultResponse } from "../src/types/roundEvent";
+import type { PublishedEvent } from "../src/api/participantPortalApi";
 
 // Independent events and players for each case; all writes go to the guarded E2E database.
 test.beforeEach(async ({ request }) => {
@@ -19,7 +20,7 @@ type TeamFormat = {
 };
 
 type Team = { roundTeamId: number; teamNumber: number; teamName: string; players: { playerId: number; playerOrder: number }[] };
-type Group = { groupNumber: number; teeTime: string | null; startingHole: number | null; players: { playerId: number; seatOrder: number }[] };
+type Group = { groupId: number; groupNumber: number; teeTime: string | null; startingHole: number | null; players: { playerId: number; seatOrder: number }[] };
 type ExpectedTeam = { total: number; placement: number; holes: number[]; points: number };
 
 const teamNames = ["E2E Team A", "E2E Team B"];
@@ -324,13 +325,26 @@ test("2-Man Low Net: drag golfers through the team holding area and persist the 
     const teams = await f.readTeams();
     expect(teams.map(team => team.players.map(player => player.playerId))).toEqual(expected);
     expect(teams.map(team => team.players.map(player => player.playerOrder))).toEqual([[1, 2], [1, 2]]);
-    expect((await f.readGroups()).flatMap(group => group.players.map(player => player.playerId))).toEqual(expected.flat());
+    // A setup status refresh also reads/synchronizes groups. Overlap it
+    // with several tee-sheet reads to reproduce the original stale-row race.
+    const [first, second, third] = await Promise.all([
+      f.readGroups(), f.readGroups(), f.readGroups(),
+      request.get(`${f.roundPath}/setup-status`).then(ok),
+    ]);
+    for (const snapshot of [first, second, third]) {
+      expect(snapshot.flatMap(group => group.players.map(player => player.playerId))).toEqual(expected.flat());
+      expect(snapshot).toEqual(first);
+      expect(snapshot[0].teeTime).toMatch(/^08:00/);
+      expect(snapshot[0].startingHole).toBe(1);
+      expect(snapshot[0].groupId).toBeGreaterThan(0);
+    }
+    return first;
   };
-  await verifyPersisted();
+  const savedGroups = await verifyPersisted();
   await page.reload();
   await expect(firstTeam.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
   await expect(secondTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
-  await verifyPersisted();
+  expect(await verifyPersisted()).toEqual(savedGroups);
 });
 
 test("4-Man One-Two-Three: drag golfers between groups and persist competition teams and tee sheet", async ({ page, request }) => {
@@ -459,7 +473,7 @@ test("3-Man Scramble: switching from hole scores to total scores clears the prev
   await expectTeamResults(page, f, [scrambleResult(66, 1), scrambleResult(69, 2)]);
 });
 
-test("4-Man Scramble: all 18 team holes persist and sum into tied gross standings", async ({ page, request }) => {
+test("4-Man Scramble: all 18 team holes persist and sum into tied gross standings", async ({ page, request, browser }) => {
   const f = await createTeamRound(request, scramble(4));
   // Both teams finish at 68, but their hole-by-hole scores differ.
   const a = [...filled(3, 4), ...filled(4, 14)];
@@ -473,8 +487,59 @@ test("4-Man Scramble: all 18 team holes persist and sum into tied gross standing
   expect(saved.entryMode).toBe("HOLES");
   expect(saved.teams.map(t => t.totalScore ?? null)).toEqual([null, null]);
   expect(saved.teams.map(t => t.holes)).toEqual([a, b]);
+  // Teams have auto-created groups, but no event tee-time logistics. The
+  // public snapshot must include their tee sheet without exposing draft results.
+  const originalGroups = await f.readGroups();
+  expect(originalGroups.every(group => group.teeTime == null)).toBeTruthy();
+  const publishPath = `/api/trips/${f.tripId}/participant-portal/publish`;
+  const settings = await (await ok(await request.post(publishPath))).json();
+  expect(settings.accessToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  const readPublished = async () => await (await ok(await request.get("/api/participant/event", {
+    headers: { "X-Event-Access-Token": settings.accessToken },
+  }))).json() as PublishedEvent;
+  const draft = (await readPublished()).content!.roundDetails[0];
+  expect(draft).toMatchObject({ roundNumber: 1, finalized: false, results: [], winnings: [] });
+  expect(draft.groups.map(group => ({ groupNumber: group.groupNumber, teeTime: group.teeTime,
+    startingHole: group.startingHole, players: group.players.map(player => player.name) }))).toEqual(
+    originalGroups.map(group => ({ groupNumber: group.groupNumber, teeTime: null,
+      startingHole: group.startingHole ?? null,
+      players: group.players.map(member => f.cards.find(card => card.playerId === member.playerId)!.playerName) })),
+  );
+
   await finalize(f);
   await expectTeamResults(page, f, [scrambleResult(68, 1, a), scrambleResult(68, 1, b)]);
+  await ok(await request.post(`/api/trips/${f.tripId}/complete`));
+  const savedGroups = await f.readGroups();
+  const savedScores = await readScramble(f);
+  // The round and event are locked; publishing does not require reopening
+  // the round, filling in fictitious times, or replacing the existing link.
+  const republished = await (await ok(await request.post(publishPath))).json();
+  expect(republished.accessToken).toBe(settings.accessToken);
+  const complete = (await readPublished()).content!.roundDetails[0];
+  expect(complete.finalized).toBeTruthy();
+  expect(complete.groups).toEqual(draft.groups);
+  expect(complete.results[0]).toMatchObject({ scoreLabel: "Gross" });
+  expect(complete.results[0].rows.map(row => row.total)).toEqual([68, 68]);
+  expect(await f.readGroups()).toEqual(savedGroups);
+  expect(await readScramble(f)).toEqual(savedScores);
+  expect(await f.readiness()).toMatchObject({ finalized: true, readyForFinalization: false });
+
+  const participant = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const viewer = await participant.newPage();
+    await viewer.goto(new URL(`/participant#${settings.accessToken}`, page.url()).href);
+    await viewer.getByRole("button", { name: "Tee Sheet", exact: true }).click();
+    await expect(viewer.getByLabel("Tee sheet round")).toHaveValue("1");
+    for (const group of draft.groups) {
+      const card = viewer.locator(".gem-participant-group").filter({
+        has: viewer.getByRole("table", { name: `Group ${group.groupNumber} golfers`, exact: true }),
+      });
+      await expect(card).toContainText("Tee time not recorded");
+      for (const player of group.players) await expect(card).toContainText(player.name);
+    }
+    await expect(viewer.getByText(/NaN|Hole null|Hole undefined/)).toHaveCount(0);
+    expect(await viewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  } finally { await participant.close(); }
 });
 
 test("4-Man 2-Low Net: withdrawal after nine holes uses remaining teammates and valid finalized restoration", async ({ page, request }) => {

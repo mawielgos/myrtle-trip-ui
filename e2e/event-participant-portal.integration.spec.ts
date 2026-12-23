@@ -57,8 +57,9 @@ test("publish an event snapshot, isolate participant links, and replace or disab
   const first = await ok(await readPublic(token));
   expect(first.headers()["cache-control"]).toContain("no-store");
   const snapshot = await first.json();
-  expect(Object.keys(snapshot).sort()).toEqual(["endDate", "eventName", "publishedAt", "rounds", "startDate"]);
+  expect(Object.keys(snapshot).sort()).toEqual(["content", "endDate", "eventName", "publishedAt", "rounds", "startDate"]);
   expect(snapshot.eventName).toBe(name);
+  expect(snapshot.content).toEqual({ roundDetails: [], standings: [] });
   expect(snapshot.rounds).toHaveLength(1);
   expect(snapshot.rounds[0]).toMatchObject({ roundNumber: 1, roundDate: "2027-04-22", courseName });
   expect(Object.keys(snapshot.rounds[0]).sort()).toEqual(["competitionLabel", "courseName", "roundDate", "roundNumber"]);

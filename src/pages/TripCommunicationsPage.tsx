@@ -84,7 +84,7 @@ function Communications({ tripId }: { tripId: string }) {
           <>
             <p><strong>Status:</strong> {settings.archived ? "Unavailable — event archived" : settings.enabled ? "Published · Link enabled" : "Not accessible"}</p>
             {settings.publishedAt && <p>Last published: {new Date(settings.publishedAt).toLocaleString("en-US")}</p>}
-            <p>Publish the event name, dates and configured planned rounds. Changes to event setup are not visible to golfers until you publish again.</p>
+            <p>Publish the schedule, ready tee sheets, finalized round results and winnings, and tournament standings through finalized rounds. Unfinished scores are not published. Changes remain private until you publish again.</p>
             <div className="gem-portal-actions">
               <button style={primaryButtonStyle} disabled={busy || settings.archived} onClick={() => change("publish")}>
                 {settings.enabled ? "Republish Event Information" : "Publish Event Information"}

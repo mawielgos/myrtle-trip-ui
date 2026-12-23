@@ -47,3 +47,125 @@
 .gem-portal-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .gem-portal-actions button, .gem-portal-link-row button { min-height: 44px !important; }
 .gem-portal-message { margin: 12px 0; }
+
+.gem-participant-section-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.gem-participant-section-nav button {
+  background: #fff;
+  color: #193448;
+  border-color: #cfdbe2;
+}
+.gem-participant-section-nav button[aria-pressed="true"] {
+  color: #fff;
+  background: #2d6f9f;
+  border-color: #2d6f9f;
+}
+.gem-participant-round-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.gem-participant-round-actions button { background: #fff; color: #24546e; border-color: #cbd9e0; }
+.gem-participant-complete { color: #22623d; font-weight: 600; font-size: 14px; }
+.gem-participant-next { color: #24546e; font-weight: 600; font-size: 14px; }
+.gem-participant-select { display: grid; gap: 5px; max-width: 100%; font-weight: 600; font-size: 14px; }
+.gem-participant-select select {
+  font: inherit; font-size: 16px; background: white; color: #193448;
+  min-height: 44px; border: 1px solid #cbd9e0; border-radius: 6px;
+  width: 100%; min-width: 0; max-width: 100%; padding: 8px;
+}
+.gem-participant-round-context { margin: 14px 0; }
+.gem-participant-main .gem-participant-round-context h3 { margin: 0 0 4px; font-size: 18px; }
+.gem-participant-group { padding: 0; overflow: hidden; }
+.gem-participant-group-header {
+  display: flex; gap: 6px 12px; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; background: #e6f0f4; padding: 10px 12px;
+}
+.gem-participant-group-header h3 { margin: 0; font-size: 16px; }
+.gem-participant-group-header strong { font-size: 14px; }
+.gem-participant-table-scroll { overflow-x: auto; max-width: 100%; }
+.gem-participant-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.gem-participant-table th, .gem-participant-table td {
+  text-align: left; padding: 10px 8px; border-bottom: 1px solid #e4eaee;
+  vertical-align: top; font-variant-numeric: tabular-nums;
+}
+.gem-participant-table thead th { background: #e6f0f4; font-weight: 700; white-space: nowrap; }
+.gem-participant-group .gem-participant-table thead th { background: #f4f7f8; }
+.gem-participant-table tbody th { font-weight: 600; }
+.gem-participant-table tbody tr:nth-child(even) { background: #f6f8fa; }
+.gem-participant-table tr:last-child > * { border-bottom: 0; }
+.gem-participant-table small { display: block; color: #52636f; font-weight: 400; margin-top: 3px; }
+.gem-participant-table .gem-participant-total { font-weight: 700; }
+.gem-participant-table .gem-participant-under-par { color: #ae2034; font-weight: 600; }
+.gem-participant-result-list { display: grid; gap: 18px; }
+.gem-participant-result-list h3, .gem-participant-leaderboard h3 { margin: 0 0 8px; font-size: 18px; }
+.gem-participant-result-list section + section, .gem-participant-leaderboard + .gem-participant-leaderboard {
+  padding-top: 14px; border-top: 1px solid #dce2e6;
+}
+.gem-participant-leaderboard + .gem-participant-leaderboard { margin-top: 18px; }
+.gem-participant-leaderboard .gem-participant-table-scroll { margin-top: 10px; }
+.gem-participant-status-line { font-weight: 600; }
+.gem-participant-standings-table th:nth-child(n+3), .gem-participant-standings-table td:nth-child(n+3) { white-space: nowrap; text-align: right; }
+.gem-participant-standings-table tbody th { min-width: 105px; }
+@media (max-width: 520px) {
+  .gem-participant-section-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gem-participant-table th, .gem-participant-table td { padding: 9px 6px; }
+}
+
+.gem-participant-main .gem-participant-handicap-legend {
+  margin: 0 0 12px;
+  color: #52636f;
+  font-size: 13px;
+}
+.gem-participant-group-team { font-size: 13px; font-weight: 600; }
+.gem-participant-tee-table th:nth-child(n+3),
+.gem-participant-tee-table td:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.gem-participant-prize-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.gem-participant-prize-heading h3 { margin: 0; }
+.gem-participant-prize-heading p { font-size: 14px; margin: 0; }
+.gem-participant-prize-table .gem-participant-prize-competition {
+  background: #f4f7f8;
+  font-weight: 600;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.gem-participant-prize-table th:last-child:not([scope="rowgroup"]),
+.gem-participant-prize-table td:last-child { text-align: right; white-space: nowrap; }
+.gem-participant-prize-table tbody + tbody .gem-participant-prize-competition { border-top: 1px solid #dce2e6; }
+.gem-participant-main .gem-participant-round-toggle,
+.gem-participant-main .gem-participant-round-scroll-hint { display: none; }
+
+@media (max-width: 640px) {
+  .gem-participant-main .gem-participant-round-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: white;
+    color: #24546e;
+    border-color: #cbd9e0;
+    margin-top: 8px;
+  }
+  .gem-participant-main .gem-participant-round-scroll-hint {
+    display: block;
+    color: #52636f;
+    font-size: 13px;
+  }
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) .gem-participant-round-score {
+    display: none;
+  }
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) tbody th { min-width: 0; }
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) th,
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) td { padding-inline: 5px; }
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) thead th { white-space: normal; }
+}
+@media (max-width: 360px) {
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) { font-size: 13px; }
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) th,
+  .gem-participant-standings-table:not(.gem-participant-standings-expanded) td { padding-inline: 4px; }
+}

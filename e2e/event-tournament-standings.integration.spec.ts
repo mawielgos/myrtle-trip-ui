@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import type { PublishedEvent } from "../src/api/participantPortalApi";
 import type { RoundScorecardSummary, ScorecardDetail } from "../src/types/round";
 import type { PrizeRecalculationResponse, PrizeSchedule, TournamentStandings } from "../src/types/trip";
 
@@ -11,7 +12,7 @@ test.beforeEach(async ({ request }) => {
   expect(await response.json()).toEqual({ profile: "e2e", database: "myrtle_trip_e2e_test" });
 });
 
-test("persist round and tournament prizes through finalization, tie, winner correction and payout tracking", async ({ page, request }) => {
+test("persist round and tournament prizes through finalization, tie, winner correction and payout tracking", async ({ page, request, browser }) => {
   // Two scratch golfers compete in both Low Net and Low Gross over two rounds.
   test.setTimeout(120_000);
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
@@ -204,6 +205,28 @@ test("persist round and tournament prizes through finalization, tie, winner corr
   expect(rounds.map(round => round.roundNumber)).toEqual([1, 2]);
   const [firstRound, secondRound] = rounds;
 
+  const portalPath = `/api/trips/${tripId}/participant-portal/publish`;
+  let participantToken: string | undefined;
+  const readPublication = async () => {
+    const response = await request.get("/api/participant/event", {
+      headers: { "X-Event-Access-Token": participantToken! },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return await response.json() as PublishedEvent;
+  };
+  const publish = async () => {
+    const response = await request.post(portalPath);
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const settings = await response.json();
+    if (participantToken) expect(settings.accessToken).toBe(participantToken);
+    else participantToken = settings.accessToken;
+    return readPublication();
+  };
+  const initialPublication = await publish();
+  expect(initialPublication.content?.standings).toEqual([]);
+  expect(initialPublication.content?.roundDetails.every(r => !r.finalized && !r.results.length && !r.winnings.length)).toBe(true);
+
+
   const cardIds = new Map<number, number[]>();
   const scorecardsFor = async (roundId: number) => {
     const response = await request.get(`/api/rounds/${roundId}/scorecards`);
@@ -244,7 +267,7 @@ test("persist round and tournament prizes through finalization, tie, winner corr
       data: { assignments: cards.map((card, index) => ({
         scorecardId: card.scorecardId, playerId: card.playerId,
         groupNumber: 1, seatOrder: index + 1, roundTeeId: card.roundTeeId,
-      })) },
+      })), groupTeeTimes: [{ groupNumber: 1, teeTime: "11:00:00", startingHole: 1 }] },
     });
     expect(grouped.ok(), await grouped.text()).toBeTruthy();
 
@@ -263,9 +286,32 @@ test("persist round and tournament prizes through finalization, tie, winner corr
       await expectCard(roundId, index, holes);
     }
     expect(await readiness()).toMatchObject({ readyForFinalization: true, missingScoreCount: 0 });
+    const roundNumber = rounds.find(r => r.roundId === roundId)!.roundNumber;
+    const draft = await publish();
+    const draftDetail = draft.content!.roundDetails.find(r => r.roundNumber === roundNumber)!;
+    expect(draftDetail).toMatchObject({ finalized: false, results: [], winnings: [] });
+    expect(draftDetail.groups).toMatchObject([{ groupNumber: 1, startingHole: 1,
+      players: playerNames.map(name => ({ name, teeName: "E2E White", courseHandicap: 0, playingHandicap: 0 })) }]);
+    expect(draftDetail.groups[0].teeTime).toMatch(/^11:00/);
+    expect(draft.content!.standings.length).toBe(roundNumber === 1 ? 0 : 2);
     const finalized = await request.post(`/api/rounds/${roundId}/finalize`);
     expect(finalized.ok(), await finalized.text()).toBeTruthy();
     expect(await readiness()).toMatchObject({ finalized: true, scoreEntryComplete: true });
+    // Finalization never publishes by itself.
+    expect(await readPublication()).toEqual(draft);
+    const updated = await publish();
+    const published = updated.content!.roundDetails.find(r => r.roundNumber === roundNumber)!;
+    expect(published.finalized).toBe(true);
+    expect(published.results[0].rows.map(r => r.total).sort((a, b) => a! - b!))
+      .toEqual(scores.map(holes => holes.reduce((sum, n) => sum + n, 0)).sort((a, b) => a - b));
+    expect(published.winnings).toHaveLength(2);
+    expect(updated.content!.standings).toHaveLength(2);
+    for (const standing of updated.content!.standings) {
+      expect(standing.completedRounds).toBe(roundNumber);
+      expect(standing.finalLeaderboard).toBe(roundNumber === 2);
+      expect(standing.rows.every(row => roundNumber === 2 ? row.winnings != null : row.winnings == null)).toBe(true);
+    }
+    expect(JSON.stringify(updated.content)).not.toMatch(/"(?:playerId|roundId|tripId|scorecardId|email|ghin|paid|accessToken)"/);
   };
 
   // Initially B wins by one stroke. Correcting A's hole 4 from 7 to 4
@@ -381,12 +427,21 @@ test("persist round and tournament prizes through finalization, tie, winner corr
     }
   });
 
+  const beforeCorrectionPublication = await readPublication();
   const corrected = await request.put(`/api/rounds/${firstRound.roundId}/corrections`, {
     data: { playerCorrections: [{ playerId: playerIds[0], holes: correctedA }], refreshHandicaps: false },
   });
   expect(corrected.ok(), await corrected.text()).toBeTruthy();
   // Check the automatically recalculated rows BEFORE invoking the explicit recalculate endpoint.
   await expectWinnings(correctedPrizes);
+  expect(await readPublication()).toEqual(beforeCorrectionPublication);
+  const correctedPublication = await publish();
+  const correctedResult = correctedPublication.content!.roundDetails.find(r => r.roundNumber === 1)!;
+  expect(correctedResult.results[0].rows[0]).toMatchObject({ place: 1, name: playerNames[0], total: 76 });
+  expect(correctedResult.winnings.find(w => w.playerName === playerNames[0])?.amount).toBe(30);
+  for (const standing of correctedPublication.content!.standings) {
+    expect(standing.rows[0]).toMatchObject({ name: playerNames[0], position: 1, total: 148 });
+  }
   await test.step("Repeated recalculation replaces rather than duplicates prize rows", async () => {
     for (let i = 0; i < 2; i++) {
       const recalculated = await request.post(`${prizePath}/recalculate`);
@@ -411,6 +466,39 @@ test("persist round and tournament prizes through finalization, tie, winner corr
   await expectCard(secondRound.roundId, 1, second);
   await expectStandings([[76, 72], [78, 72]], true, [0, 1]);
   await expectVisibleStandings([[76, 72], [78, 72]], [0, 1]);
+
+  await test.step("Published results and tee sheets are readable on a phone", async () => {
+    const participant = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      const viewer = await participant.newPage();
+      await viewer.goto(new URL(`/participant#${participantToken}`, page.url()).href);
+      await expect(viewer.getByRole("heading", { name: eventName })).toBeVisible();
+      const nav = viewer.getByRole("navigation", { name: "Participant information" });
+      await nav.getByRole("button", { name: "Tee Sheets" }).click();
+      await expect(viewer.getByRole("table", { name: "Group 1 golfers" })).toContainText(playerNames[0]);
+      await expect(viewer.getByText("11:00 AM · Hole 1")).toBeVisible();
+      await nav.getByRole("button", { name: "Results", exact: true }).click();
+      await viewer.getByLabel("Results round").selectOption("1");
+      await expect(viewer.getByRole("table", { name: "Round winnings" })).toContainText("$30.00");
+      await nav.getByRole("button", { name: "Standings" }).click();
+      const leaderboard = viewer.getByRole("region", { name: "E2E Low Net leaderboard", exact: true });
+      await expect(leaderboard).toContainText("$100.00");
+      // The event has Low Net and Low Gross standings, each with its own toggle.
+      const leaderboardSection = viewer.locator(".gem-participant-leaderboard").filter({ has: leaderboard });
+      const showScores = leaderboardSection.getByRole("button", { name: "Show round scores", exact: true });
+      await expect(showScores).toBeVisible();
+      await expect(leaderboard.getByRole("columnheader", { name: "Rd 1" })).toBeHidden();
+      await expect(leaderboard.getByRole("columnheader", { name: "Won" })).toBeVisible();
+      expect(await leaderboard.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+      await showScores.click();
+      await expect(leaderboard.getByRole("columnheader", { name: "Rd 1" })).toBeVisible();
+      await expect(leaderboard.getByRole("columnheader", { name: "Rd 2" })).toBeVisible();
+      await leaderboardSection.getByRole("button", { name: "Hide round scores", exact: true }).click();
+      await expect(leaderboard.getByRole("columnheader", { name: "Rd 1" })).toBeHidden();
+      await expect(viewer.getByText("Player Master", { exact: true })).toHaveCount(0);
+      expect(await viewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    } finally { await participant.close(); }
+  });
 
   await test.step("Locked event preserves persisted prize rows and rejects unauthorized changes", async () => {
     const before = await expectWinnings(correctedPrizes);

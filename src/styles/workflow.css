@@ -31,7 +31,7 @@
   .gem-compact-roster-scroll, .gem-create-roster-scroll { overflow: auto; border: 1px solid #dce5ea; border-radius: 8px; max-height: 410px; }
   .gem-create-roster-scroll { max-height: clamp(240px, 52vh, 560px); }
   .gem-compact-roster { min-width: 320px; }
-  .gem-compact-roster td:first-child { font-weight: 600; }
+  .gem-compact-roster td:first-child > strong { font-weight: 700; }
   .gem-workflow-number { text-align: right; font-variant-numeric: tabular-nums; }
   .gem-participation-badge { display: inline-block; border-radius: 999px; background: #e5f4eb; color: #22623d; padding: 3px 8px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
   .gem-participation-inactive { background: #fff0de; color: #8e4c24; }
