@@ -218,7 +218,7 @@ export function useRoundResultsViewState({
     if (!results || results.teams.length === 0) {
       return null;
     }
-    return results.teams[0];
+    return results.teams.find(team => team.placement === 1) ?? null;
   }, [results]);
 
   const eventSnapshotRows = useMemo(

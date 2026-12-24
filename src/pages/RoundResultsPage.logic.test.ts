@@ -131,6 +131,23 @@ describe("Round results characterization", () => {
     expect(rows[1]).toMatchObject({ winnerName: "Alpha / Bravo", winningTotal: 65, rank: 1, tied: true });
   });
 
+  it("selects first place rather than the first team and omits events without a ranked winner", () => {
+    const teams = [
+      team({ teamId: 1, teamName: "Team 1", placement: 2, totalNet: 137 }),
+      team({ teamId: 4, teamName: "Team 4", placement: 1, totalNet: 135 }),
+    ];
+    const rows = logic.buildFallbackEventSnapshotRows([
+      event({ eventId: 21, eventType: "TEAM_ONE_TWO_THREE", resultKind: "TEAM", teamResults: teams }),
+      event({ eventId: 22, eventType: "TEAM_SCRAMBLE", resultKind: "TEAM",
+        teamResults: [team({ placement: null, totalGross: 0, totalNet: 0 })] }),
+      event({ eventId: 23, individualResults: [individual(1, "Alice", null, null, null)] }),
+      event({ eventId: 24, individualResults: [individual(2, "Beth", 2, 80, 70)] }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ winnerName: "Team 4", winningTotal: 135, rank: 1, tied: false });
+    expect(teams.map(row => row.teamId)).toEqual([1, 4]);
+  });
+
   it("recognizes real scramble hole scores and formats score-to-par values", () => {
     expect(logic.hasHoleByHoleScrambleScores(team({ holeResults: [{ holeNumber: 1, grossScore: 0 } as never] }))).toBe(false);
     expect(logic.hasHoleByHoleScrambleScores(team({ holeResults: [{ holeNumber: 1, grossScore: 4 } as never] }))).toBe(true);

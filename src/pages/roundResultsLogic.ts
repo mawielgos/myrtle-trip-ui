@@ -138,8 +138,7 @@ export function buildFallbackEventSnapshotRows(events: RoundEventResultResponse[
   const rows: RoundEventSnapshotRow[] = [];
   for (const event of events) {
     if (event.resultKind === "INDIVIDUAL") {
-      if (event.individualResults.length === 0) continue;
-      const ordered = [...event.individualResults].sort((a, b) => {
+      const ordered = event.individualResults.filter(row => row.rank === 1 && formatEventResultScore(event, row) != null).sort((a, b) => {
         const rankA = a.rank ?? Number.MAX_SAFE_INTEGER;
         const rankB = b.rank ?? Number.MAX_SAFE_INTEGER;
         if (rankA !== rankB) return rankA - rankB;
@@ -148,12 +147,12 @@ export function buildFallbackEventSnapshotRows(events: RoundEventResultResponse[
         if (scoreA !== scoreB) return scoreA - scoreB;
         return a.playerName.localeCompare(b.playerName);
       });
+      if (ordered.length === 0) continue;
       const winner = ordered[0];
       const winnerNames = ordered.filter((row) => row.rank === winner.rank).map((row) => row.playerName);
       rows.push({ eventId: event.eventId, eventType: event.eventType, eventName: event.eventName, resultKind: event.resultKind, winnerName: winnerNames.join(" / "), winnerNames, winningTotal: formatEventResultScore(event, winner), rank: winner.rank, tied: winnerNames.length > 1 });
     } else {
-      if (event.teamResults.length === 0) continue;
-      const ordered = [...event.teamResults].sort((a, b) => {
+      const ordered = event.teamResults.filter(row => row.placement === 1 && getTeamEventDisplayTotal(row, event.eventType) != null).sort((a, b) => {
         const rankA = a.placement ?? Number.MAX_SAFE_INTEGER;
         const rankB = b.placement ?? Number.MAX_SAFE_INTEGER;
         if (rankA !== rankB) return rankA - rankB;
@@ -162,6 +161,7 @@ export function buildFallbackEventSnapshotRows(events: RoundEventResultResponse[
         if (scoreA !== scoreB) return scoreA - scoreB;
         return (a.teamName ?? "").localeCompare(b.teamName ?? "");
       });
+      if (ordered.length === 0) continue;
       const winner = ordered[0];
       const winnerNames = ordered.filter((row) => row.placement === winner.placement).map((row) => row.teamName ?? "");
       rows.push({ eventId: event.eventId, eventType: event.eventType, eventName: event.eventName, resultKind: event.resultKind, winnerName: winnerNames.join(" / "), winnerNames, winningTotal: getTeamEventDisplayTotal(winner, event.eventType), rank: winner.placement, tied: winnerNames.length > 1 });
