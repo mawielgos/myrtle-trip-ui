@@ -32,6 +32,8 @@ export interface SaveTripSetupRequest {
   plannedRoundCount?: number | null;
   handicapsEnabled?: boolean | null;
   handicapMethod?: string | null;
+  dbHistoryWindowSize?: number | null;
+  dbHistoryCountingScores?: number | null;
   playerIds: number[];
   frozenHandicapIndexesByPlayerId?: Record<number, number | null>;
 }
@@ -46,6 +48,8 @@ export interface CreateTripRequest {
   plannedRoundCount?: number | null;
   handicapsEnabled?: boolean | null;
   handicapMethod?: string | null;
+  dbHistoryWindowSize?: number | null;
+  dbHistoryCountingScores?: number | null;
   initialized?: boolean | null;
   playerIds?: number[];
 }
@@ -116,6 +120,8 @@ type TripDetailApiResponse = {
   plannedRoundCount?: number | null;
   handicapsEnabled?: boolean | null;
   handicapMethod?: string | null;
+  dbHistoryWindowSize?: number | null;
+  dbHistoryCountingScores?: number | null;
   initialized?: boolean | null;
   status?: string | null;
   correctionMode?: boolean | null;
@@ -222,6 +228,8 @@ function normalizeTripDetail(data: TripDetailApiResponse): TripDetail {
     plannedRoundCount: data.plannedRoundCount ?? 5,
     handicapsEnabled: data.handicapsEnabled ?? true,
     handicapMethod: data.handicapMethod ?? "GHIN_PLUS_DB_SCORE_HISTORY",
+    dbHistoryWindowSize: data.dbHistoryWindowSize,
+    dbHistoryCountingScores: data.dbHistoryCountingScores,
     initialized: data.initialized ?? null,
     status: data.status ?? "PLANNING",
     correctionMode: data.correctionMode === true,
@@ -332,6 +340,8 @@ function toBackendTripPayload(payload: SaveTripSetupRequest) {
     plannedRoundCount: payload.plannedRoundCount ?? 5,
     handicapsEnabled: payload.handicapsEnabled ?? true,
     handicapMethod: payload.handicapMethod ?? "GHIN_PLUS_DB_SCORE_HISTORY",
+    dbHistoryWindowSize: payload.dbHistoryWindowSize,
+    dbHistoryCountingScores: payload.dbHistoryCountingScores,
     playerIds: payload.playerIds,
     frozenHandicapIndexesByPlayerId: payload.frozenHandicapIndexesByPlayerId ?? {},
   };

@@ -31,6 +31,7 @@ export function formatHandicapMethod(value: string | null | undefined): string {
   if (!normalized) {
     return "—";
   }
+  if (normalized === "LEGACY_COMBINED_HISTORY") return "Legacy combined history";
   if (normalized === HANDICAP_METHOD_FROZEN_GHIN_INDEX) {
     return "Frozen GHIN";
   }

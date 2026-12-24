@@ -29,6 +29,9 @@ export function useTripCreateController() {
   const [plannedRoundCount, setPlannedRoundCount] = useState("1");
   const [handicapsEnabled, setHandicapsEnabled] = useState(true);
   const [handicapMethod, setHandicapMethod] = useState("GHIN_PLUS_DB_SCORE_HISTORY");
+  const [dbHistoryWindowSize, setDbHistoryWindowSize] = useState("6");
+  const [dbHistoryCountingScores, setDbHistoryCountingScores] = useState("3");
+  const [legacyDbHistory, setLegacyDbHistory] = useState(false);
   const [frozenIndexes, setFrozenIndexes] = useState<Record<number, string>>({});
   const [scoreDataByPlayerId, setScoreDataByPlayerId] = useState<Record<number, { ghinHistoryCount: number; dbScoreHistoryCount: number; tripScoreCount: number; usableHandicapIndex: boolean }>>({});
   const [initialized, setInitialized] = useState(false);
@@ -68,10 +71,12 @@ export function useTripCreateController() {
       plannedRoundCount: plannedRoundCount.trim(),
       handicapsEnabled,
       handicapMethod,
+      dbHistoryWindowSize,
+      dbHistoryCountingScores,
       frozenIndexes,
       selectedPlayerIds: [...selectedPlayerIds].sort((a, b) => a - b),
     });
-  }, [entryFee, frozenIndexes, handicapsEnabled, handicapMethod, plannedRoundCount, selectedPlayerIds, tripCode, tripEndDate, tripName, tripStartDate, tripYear]);
+  }, [dbHistoryWindowSize, dbHistoryCountingScores, entryFee, frozenIndexes, handicapsEnabled, handicapMethod, plannedRoundCount, selectedPlayerIds, tripCode, tripEndDate, tripName, tripStartDate, tripYear]);
 
   const usesFrozenGhinIndex = handicapsEnabled && handicapMethod === "FROZEN_GHIN_INDEX";
 
@@ -128,7 +133,11 @@ export function useTripCreateController() {
         setPlannedRoundCount(String(tripData.plannedRoundCount ?? 1));
         setHandicapsEnabled(tripData.handicapsEnabled !== false);
         setHandicapMethod(normalizeTripHandicapMethod(tripData.handicapMethod));
-        setInitialized(Boolean(tripData.initialized));
+        const locked = Boolean(tripData.initialized) || tripData.status === "IN_PROGRESS" || tripData.status === "COMPLETE";
+        setInitialized(locked);
+        setLegacyDbHistory(tripData.dbHistoryWindowSize === null && tripData.dbHistoryCountingScores === null);
+        setDbHistoryWindowSize(String(tripData.dbHistoryWindowSize ?? 6));
+        setDbHistoryCountingScores(String(tripData.dbHistoryCountingScores ?? 3));
         const loadedPlayerIds = tripPlayerData
           .filter((player) => activePlayerIds.has(player.playerId))
           .map((player) => player.playerId);
@@ -166,6 +175,8 @@ export function useTripCreateController() {
           plannedRoundCount: String(tripData.plannedRoundCount ?? 1),
           handicapsEnabled: tripData.handicapsEnabled !== false,
           handicapMethod: normalizeTripHandicapMethod(tripData.handicapMethod),
+          dbHistoryWindowSize: String(tripData.dbHistoryWindowSize ?? 6),
+          dbHistoryCountingScores: String(tripData.dbHistoryCountingScores ?? 3),
           frozenIndexes: loadedFrozenIndexes,
           selectedPlayerIds: [...loadedPlayerIds].sort((a, b) => a - b),
         }));
@@ -174,6 +185,9 @@ export function useTripCreateController() {
         setPlayers(playerData);
         setHandicapsEnabled(true);
         setHandicapMethod("GHIN_PLUS_DB_SCORE_HISTORY");
+        setDbHistoryWindowSize("6");
+        setDbHistoryCountingScores("3");
+        setLegacyDbHistory(false);
         setTripStartDate("");
         setTripEndDate("");
         setPlannedRoundCount("1");
@@ -190,6 +204,8 @@ export function useTripCreateController() {
           plannedRoundCount: "1",
           handicapsEnabled: true,
           handicapMethod: "GHIN_PLUS_DB_SCORE_HISTORY",
+          dbHistoryWindowSize: "6",
+          dbHistoryCountingScores: "3",
           frozenIndexes: {},
           selectedPlayerIds: [],
         }));
@@ -249,6 +265,7 @@ export function useTripCreateController() {
     const validationError = validateTripSetup({
       tripName, tripYear, tripCode, entryFee, tripStartDate, tripEndDate,
       plannedRoundCount, handicapsEnabled, handicapMethod, selectedPlayerIds, frozenIndexes,
+      dbHistoryWindowSize, dbHistoryCountingScores,
     });
     if (validationError) {
       setError(validationError);
@@ -272,6 +289,10 @@ export function useTripCreateController() {
         plannedRoundCount: Number(plannedRoundCount),
         handicapsEnabled,
         handicapMethod,
+        ...(handicapsEnabled && handicapMethod === "GHIN_PLUS_DB_SCORE_HISTORY" ? {
+          dbHistoryWindowSize: Number(dbHistoryWindowSize),
+          dbHistoryCountingScores: Number(dbHistoryCountingScores),
+        } : {}),
         playerIds: selectedPlayerIds,
         frozenHandicapIndexesByPlayerId: Object.fromEntries(
           selectedPlayerIds.map((playerId) => [
@@ -336,6 +357,11 @@ export function useTripCreateController() {
     setHandicapsEnabled,
     handicapMethod,
     setHandicapMethod,
+    dbHistoryWindowSize,
+    setDbHistoryWindowSize,
+    dbHistoryCountingScores,
+    setDbHistoryCountingScores,
+    legacyDbHistory,
     usesFrozenGhinIndex,
     handleAutoCode,
     handleSelectAllActive,

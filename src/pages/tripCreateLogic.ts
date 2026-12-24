@@ -10,6 +10,8 @@ export type TripSetupFields = {
   plannedRoundCount: string;
   handicapsEnabled: boolean;
   handicapMethod: string;
+  dbHistoryWindowSize?: string;
+  dbHistoryCountingScores?: string;
   frozenIndexes: Record<number, string>;
   selectedPlayerIds: number[];
 };
@@ -109,6 +111,17 @@ export function validateTripSetup(fields: TripSetupFields): string | null {
   const numericPlannedRoundCount = Number(plannedRoundCount);
   if (!Number.isInteger(numericPlannedRoundCount) || numericPlannedRoundCount < 1 || numericPlannedRoundCount > 12) {
     return "Number of rounds must be a whole number between 1 and 12.";
+  }
+
+  if (handicapsEnabled && handicapMethod === "GHIN_PLUS_DB_SCORE_HISTORY") {
+    const window = Number(fields.dbHistoryWindowSize ?? "6");
+    const counting = Number(fields.dbHistoryCountingScores ?? "3");
+    if (!Number.isInteger(window) || window < 1 || window > 100) {
+      return "Most recent DB scores must be a whole number between 1 and 100.";
+    }
+    if (!Number.isInteger(counting) || counting < 1 || counting > window) {
+      return "Lowest differentials to use must be a whole number between 1 and the number of recent DB scores.";
+    }
   }
 
   if (handicapsEnabled && handicapMethod === "FROZEN_GHIN_INDEX") {

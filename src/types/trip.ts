@@ -85,6 +85,8 @@ export interface TripDetail {
   plannedRoundCount: number;
   handicapsEnabled: boolean;
   handicapMethod: string;
+  dbHistoryWindowSize?: number | null;
+  dbHistoryCountingScores?: number | null;
   initialized: boolean | null;
   status: string;
   correctionMode: boolean;

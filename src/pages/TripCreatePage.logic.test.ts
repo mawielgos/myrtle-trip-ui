@@ -69,6 +69,16 @@ describe("Trip create pure logic", () => {
     expect(validateTripSetup(valid(changes))).toBe(error);
   });
 
+  it("validates configurable DB history only for the mixed handicap policy", () => {
+    const mixed = { handicapMethod: "GHIN_PLUS_DB_SCORE_HISTORY" };
+    expect(validateTripSetup(valid(mixed))).toBeNull();
+    expect(validateTripSetup(valid({ ...mixed, dbHistoryWindowSize: "8", dbHistoryCountingScores: "4" }))).toBeNull();
+    expect(validateTripSetup(valid({ ...mixed, dbHistoryWindowSize: "0" }))).toMatch(/between 1 and 100/);
+    expect(validateTripSetup(valid({ ...mixed, dbHistoryCountingScores: "7" }))).toMatch(/between 1 and the number/);
+    expect(validateTripSetup(valid({ ...mixed, dbHistoryCountingScores: "2.5" }))).toMatch(/whole number/);
+    expect(validateTripSetup(valid({ dbHistoryWindowSize: "" }))).toBeNull();
+  });
+
   it("requires a valid frozen handicap index for every selected player only in frozen mode", () => {
     const frozen = { handicapMethod: "FROZEN_GHIN_INDEX", frozenIndexes: { 1: "12.5" } };
     expect(validateTripSetup(valid(frozen))).toBe("Frozen GHIN Index is required for every selected player.");

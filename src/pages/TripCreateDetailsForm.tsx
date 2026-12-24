@@ -7,7 +7,8 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
     tripName, setTripName, tripYear, setTripYear, tripCode, setTripCode,
     entryFee, setEntryFee, tripStartDate, setTripStartDate, tripEndDate, setTripEndDate,
     plannedRoundCount, setPlannedRoundCount, handicapsEnabled, setHandicapsEnabled,
-    handicapMethod, setHandicapMethod, usesFrozenGhinIndex, handleAutoCode, loading, saving, initialized,
+    handicapMethod, setHandicapMethod, dbHistoryWindowSize, setDbHistoryWindowSize,
+    dbHistoryCountingScores, setDbHistoryCountingScores, legacyDbHistory, usesFrozenGhinIndex, handleAutoCode, loading, saving, initialized,
   } = controller;
   return (
       <div style={sectionStyle}>
@@ -149,6 +150,38 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
 
         </div>
 
+        {handicapsEnabled && handicapMethod === "GHIN_PLUS_DB_SCORE_HISTORY" && (
+          <div style={{ marginTop: "12px" }}>
+            {legacyDbHistory && initialized ? (
+              <p role="status">Legacy combined history — locked for this event. Existing scoring policy is retained.</p>
+            ) : (
+              <>
+                {legacyDbHistory && <p role="status">Save Event Changes to adopt these settings instead of legacy combined history.</p>}
+                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                  <label style={labelStyle} htmlFor="dbHistoryWindowSize">
+                    Most recent DB scores
+                    <input id="dbHistoryWindowSize" type="number" min={1} max={100} step={1}
+                      value={dbHistoryWindowSize} style={formInputStyle}
+                      onChange={(e) => setDbHistoryWindowSize(e.target.value)}
+                      disabled={loading || saving || initialized} />
+                  </label>
+                  <label style={labelStyle} htmlFor="dbHistoryCountingScores">
+                    Lowest differentials to use
+                    <input id="dbHistoryCountingScores" type="number" min={1} max={Number(dbHistoryWindowSize) || 100} step={1}
+                      value={dbHistoryCountingScores} style={formInputStyle}
+                      onChange={(e) => setDbHistoryCountingScores(e.target.value)}
+                      disabled={loading || saving || initialized} />
+                  </label>
+                </div>
+                <div style={{ marginTop: "6px", fontSize: "13px" }}>
+                  Applies to DB-history golfers only. Uses the most recent valid scores, including completed prior days of this event.
+                  With fewer scores, the number counted is reduced proportionally (rounded down, minimum one).
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         <div
           style={{
             marginTop: "12px",
@@ -164,14 +197,16 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
           Event dates are used to validate planned round dates. Number of rounds controls the round rows created on the Round Planning page. Players are optional during initial creation and can be added or imported after the event is saved.
           {" "}
           {handicapsEnabled
-            ? "This handicap method applies to the entire event. Mixed event policies are not allowed."
+            ? "This handicap policy applies to the entire event and is locked after initialization."
             : "Scratch / no handicaps is selected. Everyone will be treated as scratch for event start readiness and scorecard handicap setup."}
           {handicapsEnabled && usesFrozenGhinIndex
             ? " Enter one frozen starting index for each selected player below."
             : handicapsEnabled && handicapMethod === "GHIN_HISTORY"
             ? " Only loaded GHIN history and event scores will be used for every selected player."
             : handicapsEnabled
-            ? " Loaded GHIN history, DB score history, and event scores will be used for every selected player."
+            ? legacyDbHistory
+              ? " Legacy combined history is retained for this event."
+              : " GHIN golfers use GHIN history and event scores; DB-history golfers use the configured recent-score window."
             : ""}
         </div>
 

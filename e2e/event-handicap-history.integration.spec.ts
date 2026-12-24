@@ -29,6 +29,7 @@ type PriorScore = {
 
 async function setup(request: APIRequestContext, options: {
   indexes?: (number | null)[]; method?: Method; roundCount?: number; alternateTee?: boolean; rejectMissingIndex?: boolean;
+  playerHandicapMethod?: string; dbHistoryWindowSize?: number; dbHistoryCountingScores?: number;
 } = {}) {
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const indexes = options.indexes ?? [10];
@@ -38,7 +39,7 @@ async function setup(request: APIRequestContext, options: {
     const name = `Playwright Hcp${token}${i + 1}`;
     const p = await (await ok(await request.post("/api/players", { data: {
       firstName: "Playwright", lastName: `Hcp${token}${i + 1}`, displayName: name,
-      active: true, gender: "M",
+      active: true, gender: "M", handicapMethod: options.playerHandicapMethod ?? (options.method === "GHIN_PLUS_DB_SCORE_HISTORY" ? "GHIN" : undefined),
     } }))).json();
     expect(p.playerId).toBeGreaterThan(0);
     players.push({ id: p.playerId, name });
@@ -74,6 +75,7 @@ async function setup(request: APIRequestContext, options: {
     entryFee: 0, tripStartDate: "2027-09-01", tripEndDate: `2027-09-0${roundCount + 1}`,
     plannedRoundCount: roundCount, handicapsEnabled: true, handicapMethod: method, playerIds,
     frozenHandicapIndexesByPlayerId,
+    dbHistoryWindowSize: options.dbHistoryWindowSize, dbHistoryCountingScores: options.dbHistoryCountingScores,
   };
   if (options.rejectMissingIndex) {
     const rejected = await request.post("/api/trips", { data: { ...tripData, frozenHandicapIndexesByPlayerId: {} } });
@@ -322,6 +324,31 @@ test("earlier finalized score correction changes a later history-based handicap 
   expect(later).toMatchObject({ tripIndex: 5, courseHandicap: 5, playingHandicap: 5, grossScore: 90, netScore: 85 });
   expect(later.holes.map(h => h.strokes)).toEqual(filled(5));
   await showNetResult(page, f, second, 90, 85);
+});
+
+test("configured DB history uses the same rolling window in handicap cards and scoring", async ({ request }) => {
+  const f = await setup(request, {
+    indexes: [null], method: "GHIN_PLUS_DB_SCORE_HISTORY", roundCount: 2,
+    playerHandicapMethod: "DB_SCORE_HISTORY", dbHistoryWindowSize: 5, dbHistoryCountingScores: 3,
+  });
+  await seedHistory(f);
+  const saved = await (await ok(await request.get(f.tripPath))).json();
+  expect(saved).toMatchObject({ dbHistoryWindowSize: 5, dbHistoryCountingScores: 3 });
+  const card = async (date: string) => await (await ok(await request.get(
+    `${f.tripPath}/handicap-cards/players/${f.players[0].id}?asOfDate=${date}`
+  ))).json();
+  expect(await card("2027-09-02")).toMatchObject({ tripIndex: 12, windowScoreCount: 5, usedScoreCount: 3 });
+  const [firstId, secondId] = await f.start();
+  const first = await assign(f, firstId);
+  await first.save([...Array(6).fill(5), ...Array(12).fill(4)]);
+  expect(await first.read()).toMatchObject({ tripIndex: 12, courseHandicap: 12, grossScore: 78, netScore: 66 });
+  await first.finalize();
+  expect(await card("2027-09-02")).toMatchObject({ tripIndex: 12, pendingTripIndex: 9.3 });
+  expect(await card("2027-09-03")).toMatchObject({ tripIndex: 9.3, windowScoreCount: 5, usedScoreCount: 3 });
+  const second = await assign(f, secondId);
+  await ok(await request.post(`${second.path}/refresh-handicaps`));
+  await second.save(filled(5));
+  expect(await second.read()).toMatchObject({ tripIndex: 9.3, courseHandicap: 9, playingHandicap: 9, netScore: 81 });
 });
 
 test("finalized mid-round withdrawal removes history; restored complete score reinserts exactly one entry", async ({ page, request }) => {

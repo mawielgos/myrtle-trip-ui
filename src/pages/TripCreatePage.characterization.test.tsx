@@ -158,6 +158,36 @@ describe("Trip create/edit page characterization (before extraction)", () => {
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith("/trips/7"));
   });
 
+  it("defaults to six DB scores and three counting scores and saves a custom policy", async () => {
+    await loadCreate();
+    enterRequiredFields();
+    expect(screen.getByLabelText("Most recent DB scores")).toHaveValue(6);
+    expect(screen.getByLabelText("Lowest differentials to use")).toHaveValue(3);
+    fireEvent.change(screen.getByLabelText("Most recent DB scores"), { target: { value: "8" } });
+    fireEvent.change(screen.getByLabelText("Lowest differentials to use"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Event" }));
+    await waitFor(() => expect(mocks.saveTripSetup).toHaveBeenCalledWith(expect.objectContaining({
+      dbHistoryWindowSize: 8, dbHistoryCountingScores: 4,
+    })));
+  });
+
+  it("loads the saved policy and locks it once the event is initialized", async () => {
+    mocks.getTrip.mockResolvedValue({ ...trip, handicapMethod: "GHIN_PLUS_DB_SCORE_HISTORY",
+      dbHistoryWindowSize: 8, dbHistoryCountingScores: 4, initialized: true });
+    await loadEdit();
+    expect(screen.getByLabelText("Most recent DB scores")).toHaveValue(8);
+    expect(screen.getByLabelText("Lowest differentials to use")).toHaveValue(4);
+    expect(screen.getByLabelText("Most recent DB scores")).toBeDisabled();
+  });
+
+  it("does not present new defaults as the policy of a legacy event", async () => {
+    mocks.getTrip.mockResolvedValue({ ...trip, handicapMethod: "GHIN_PLUS_DB_SCORE_HISTORY",
+      dbHistoryWindowSize: null, dbHistoryCountingScores: null, initialized: true });
+    await loadEdit();
+    expect(screen.getByText(/Legacy combined history — locked/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Most recent DB scores")).not.toBeInTheDocument();
+  });
+
   it("blocks editing of initialized events", async () => {
     mocks.getTrip.mockResolvedValue({ ...trip, initialized: true });
     await loadEdit();
