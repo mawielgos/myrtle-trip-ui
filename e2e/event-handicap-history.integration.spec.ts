@@ -326,6 +326,48 @@ test("earlier finalized score correction changes a later history-based handicap 
   await showNetResult(page, f, second, 90, 85);
 });
 
+test("finalization and correction refresh every later unscored handicap without changing started or finalized rounds", async ({ request }) => {
+  const f = await setup(request, { indexes: [null], method: "GHIN_PLUS_DB_SCORE_HISTORY", roundCount: 3 });
+  await seedHistory(f);
+  const [firstId, secondId, thirdId] = await f.start();
+  const first = await assign(f, firstId);
+  // Save tomorrow's groups BEFORE the first round is finalized; the third round remains ungrouped.
+  const second = await assign(f, secondId);
+  const thirdCards = await (await ok(await request.get(`/api/rounds/${thirdId}/scorecards`))).json() as RoundScorecardSummary[];
+  expect(thirdCards).toHaveLength(1);
+  const readThird = async () => await (await ok(await request.get(
+    `/api/scorecards/${thirdCards[0].scorecardId}`
+  ))).json() as ScorecardDetail;
+  expect(await second.read()).toMatchObject({ courseHandicap: 11, playingHandicap: 11 });
+  expect(await readThird()).toMatchObject({ courseHandicap: 11, playingHandicap: 11 });
+
+  await first.save([...Array(6).fill(5), ...Array(12).fill(4)]);
+  await first.finalize();
+  const finalized = await first.read();
+  expect(finalized).toMatchObject({ tripIndex: 11, courseHandicap: 11, playingHandicap: 11, grossScore: 78, netScore: 67 });
+  // No group save, tee edit or manual Refresh Handicaps after finalization.
+  expect(await second.read()).toMatchObject({ tripIndex: 8, courseHandicap: 8, playingHandicap: 8, grossScore: null });
+  expect(await readThird()).toMatchObject({ tripIndex: 8, courseHandicap: 8, playingHandicap: 8, grossScore: null });
+  expect(await first.read()).toEqual(finalized);
+
+  await second.save(filled(5));
+  const started = await second.read();
+  expect(started).toMatchObject({ courseHandicap: 8, playingHandicap: 8, grossScore: 90, netScore: 82 });
+  await first.correct({ playerCorrections: [{ playerId: f.players[0].id, holes: filled(4) }] });
+  const corrected = await first.read();
+  expect(corrected).toMatchObject({ courseHandicap: 11, grossScore: 72, netScore: 61 });
+  expect(await readThird()).toMatchObject({ tripIndex: 5, courseHandicap: 5, playingHandicap: 5, grossScore: null });
+  const after = await second.read();
+  // The live index can change, but automatic propagation must not rewrite a started card.
+  expect(after).toMatchObject({ tripIndex: 5, courseHandicap: 8, playingHandicap: 8, grossScore: 90, netScore: 82 });
+  expect(after.holes).toEqual(started.holes);
+
+  await ok(await request.post(`${f.tripPath}/participant-portal/publish`));
+  expect(await first.read()).toEqual(corrected);
+  expect(await second.read()).toEqual(after);
+  expect(await readThird()).toMatchObject({ tripIndex: 5, courseHandicap: 5, playingHandicap: 5, grossScore: null });
+});
+
 test("configured DB history uses the same rolling window in handicap cards and scoring", async ({ request }) => {
   const f = await setup(request, {
     indexes: [null], method: "GHIN_PLUS_DB_SCORE_HISTORY", roundCount: 2,
