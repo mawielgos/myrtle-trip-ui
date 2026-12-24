@@ -224,8 +224,8 @@ export default function TripManualScoreHistoryImportPanel({
                     value={row.holesPlayed}
                     onChange={(event) => updateRow(row.rowKey, "holesPlayed", event.target.value)}
                   >
-                    <option value="18">18</option>
-                    <option value="9">9</option>
+                    {Array.from({ length: 10 }, (_, i) => 18 - i).map(count =>
+                      <option key={count} value={count}>{count}</option>)}
                   </select>
                 </td>
                 <td style={tdStyle}>

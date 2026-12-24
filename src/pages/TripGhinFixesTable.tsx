@@ -65,8 +65,8 @@ export default function TripGhinFixesTable({
                   <th style={thStyle}>GHIN #</th>
                   <th style={thStyle}>Row Info</th>
                   <th style={thStyle}>Gross</th>
-                  <th style={thStyle}>Rating</th>
-                  <th style={thStyle}>Slope</th>
+                  <th style={thStyle}>Tee Rating</th>
+                  <th style={thStyle}>Tee Slope</th>
                   <th style={thStyle}>Current Diff</th>
                   <th style={thStyle}>Manual Diff</th>
                   <th style={thStyle}>Action</th>
@@ -96,6 +96,7 @@ export default function TripGhinFixesTable({
                             updateDraft(row.scoreHistoryEntryId, e.target.value)
                           }
                           placeholder="Enter diff"
+                          aria-label={row.partialRoundSignature ? `Official differential for ${row.playerName}, round ${row.roundNumber}` : undefined}
                           style={{ ...formInputStyle, minWidth: "110px" }}
                           disabled={savingRowId === -1 || isSaving}
                         />

@@ -111,6 +111,7 @@ export function useTripGhinFixesController() {
 
       const savedRow = await saveTripGhinFix(numericTripId, row.scoreHistoryEntryId, {
         differential: numericValue,
+        ...(row.partialRoundSignature ? { partialRoundSignature: row.partialRoundSignature } : {}),
       });
 
       setRows((current) =>
@@ -174,6 +175,7 @@ export function useTripGhinFixesController() {
 
         await saveTripGhinFix(numericTripId, row.scoreHistoryEntryId, {
           differential: numericValue,
+        ...(row.partialRoundSignature ? { partialRoundSignature: row.partialRoundSignature } : {}),
         });
       }
 

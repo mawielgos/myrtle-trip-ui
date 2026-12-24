@@ -75,7 +75,7 @@ describe("Trip GHIN fixes page characterization (before extraction)", () => {
   it("loads the event and outstanding GHIN fixes for the route id", async () => {
     await loadPage();
     expect(mocks.getTripDetail).toHaveBeenCalledWith(7);
-    expect(screen.getByText(/Fall Event.*review unresolved frozen GHIN differentials/)).toBeInTheDocument();
+    expect(screen.getByText(/Fall Event.*review missing GHIN differentials/)).toBeInTheDocument();
     expect(screen.getByText("Outstanding: 2")).toBeInTheDocument();
   });
 
@@ -146,6 +146,22 @@ describe("Trip GHIN fixes page characterization (before extraction)", () => {
     await waitFor(() => expect(screen.queryByText("Alex")).not.toBeInTheDocument());
     expect(screen.getByText("Outstanding: 1")).toBeInTheDocument();
     expect(screen.getByText(/Alex fix saved/)).toBeInTheDocument();
+  });
+
+  it("identifies a partial event round and submits its review signature", async () => {
+    mocks.getTripGhinFixes.mockResolvedValue([fix(10, "Alex", {
+      roundNumber: 2, scoreDate: "2026-06-10", courseName: "Glenview",
+      holesPlayed: 12, partialRoundSignature: "review-123", differential: null,
+    })]);
+    await loadPage();
+    const row = playerRow("Alex");
+    expect(within(row).getByText(/Round 2 — partial score.*Glenview.*12 holes/)).toBeInTheDocument();
+    fireEvent.change(within(row).getByLabelText("Official differential for Alex, round 2"), { target: { value: "8.4" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Save Fix" }));
+    await waitFor(() => expect(mocks.saveTripGhinFix).toHaveBeenCalledWith(7, 10, {
+      differential: 8.4, partialRoundSignature: "review-123",
+    }));
+    await waitFor(() => expect(screen.getByText("Outstanding: 0")).toBeInTheDocument());
   });
 
   it("saves all entered differentials in display order and reloads the outstanding list", async () => {

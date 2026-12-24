@@ -7,6 +7,7 @@ import { formatGameDescription } from "../../utils/gameFormat";
 import type { TeamPlayerResult, TeamValidationGroup } from "./scoreGridBuilders";
 import {
   formatEventResultScore,
+  formatTeamPrizePerPlayer,
   getEventPlacementLabel,
   getTeamDisplayTotal,
   getTeamEventDisplayTotal,
@@ -454,9 +455,7 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                             {renderPrizeMemberNames(entry.memberNames, validationGroups)}
                           </div>
                           <div style={{ ...summarySubValueStyle, marginTop: "4px" }}>
-                            {entry.memberNames.length > 0 && entry.perPlayerAmount != null
-                              ? `${formatCurrencyCents(entry.perPlayerAmount)} per player`
-                              : "Team payout total"}
+                            {formatTeamPrizePerPlayer(entry)}
                           </div>
                         </>
                       ) : (

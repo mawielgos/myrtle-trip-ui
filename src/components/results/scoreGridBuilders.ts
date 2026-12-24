@@ -329,13 +329,17 @@ export function buildScoreGridData(
       for (let playerIndex = 0; playerIndex < playerNetMatrix.length; playerIndex += 1) {
         columnValues.push(playerNetMatrix[playerIndex][holeIndex]);
       }
-      countedPerHole.push(getCountedPlayerIndexesForHole(context.format, holeNumber, columnValues));
+      const countedIds = findTeamHole(team, holeNumber)?.countedPlayerIds;
+      countedPerHole.push(countedIds
+        ? new Set(team.players.flatMap((player, index) => countedIds.includes(player.summary.playerId) ? [index] : []))
+        : getCountedPlayerIndexesForHole(context.format, holeNumber, columnValues));
     }
 
     const players: ScoreGridPlayerRow[] = team.players.map((player, playerIndex) => {
       const grossValues: Array<number | null | undefined> = [];
       const netValues: Array<number | null | undefined> = [];
       const netCellVariants: ScoreGridCellVariant[] = [];
+      const netParValues: Array<number | null> = [];
 
       for (let i = 0; i < context.holes.length; i += 1) {
         const holeNumber = context.holes[i];
@@ -346,7 +350,13 @@ export function buildScoreGridData(
         grossValues.push(grossValue);
         netValues.push(netValue);
 
-        if (withdrawnAfterThisHole) {
+        const netPar = withdrawnAfterThisHole
+          ? findTeamHole(team, holeNumber)?.middleManNetPars?.[String(player.summary.playerId)] ?? null
+          : null;
+        netParValues.push(netPar);
+        if (netPar != null) {
+          netCellVariants.push(countedPerHole[i].has(playerIndex) ? "counted" : "dropped");
+        } else if (withdrawnAfterThisHole) {
           netCellVariants.push("wd");
         } else {
           const hasValue = netValue != null;
@@ -377,6 +387,7 @@ export function buildScoreGridData(
         participationStatus: status,
         withdrawalHoleNumber,
         netCellVariants,
+        netParValues,
       };
     });
 

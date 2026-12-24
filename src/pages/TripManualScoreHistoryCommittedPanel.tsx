@@ -203,7 +203,8 @@ export default function TripManualScoreHistoryCommittedPanel({
                             <td style={tdStyle}><input type="number" step="0.1" style={{ ...gridInputStyle, width: "62px" }} value={editRow.differential} onChange={(event) => updateEditRow("differential", event.target.value)} placeholder="Auto" /></td>
                             <td style={tdStyle}>
                               <select style={{ ...gridSelectStyle, width: "64px" }} value={editRow.holesPlayed} onChange={(event) => updateEditRow("holesPlayed", event.target.value)}>
-                                <option value="18">18</option><option value="9">9</option>
+                                {Array.from({ length: 10 }, (_, i) => 18 - i).map(count =>
+                                  <option key={count} value={count}>{count}</option>)}
                               </select>
                             </td>
                             <td style={tdStyle}><input type="checkbox" checked={editRow.includedInMyrtleCalc} onChange={(event) => updateEditRow("includedInMyrtleCalc", event.target.checked)} /></td>

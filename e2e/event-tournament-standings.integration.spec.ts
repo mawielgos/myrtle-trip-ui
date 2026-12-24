@@ -14,7 +14,7 @@ test.beforeEach(async ({ request }) => {
 
 test("persist round and tournament prizes through finalization, tie, winner correction and payout tracking", async ({ page, request, browser }) => {
   // Two scratch golfers compete in both Low Net and Low Gross over two rounds.
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const eventName = `Playwright Tournament ${token}`;
   const courseName = `Playwright Course ${token}`;
@@ -487,6 +487,36 @@ test("persist round and tournament prizes through finalization, tie, winner corr
       expect(recalculated.ok(), await recalculated.text()).toBeTruthy();
       await expectWinnings(correctedPrizes);
     }
+  });
+  await test.step("Mid-round withdrawal excludes only that golfer from individual round and tournament prizes", async () => {
+    const scorecardId = cardIds.get(secondRound.roundId)![1];
+    const path = `/api/rounds/${secondRound.roundId}/corrections`;
+    const withdrawal = await request.put(path, { data: {
+      participationCorrections: [{ scorecardId, participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9 }],
+      playerCorrections: [{ playerId: playerIds[1], holes: [...second.slice(0, 9), ...Array(9).fill(null)] }],
+      refreshHandicaps: false,
+    } });
+    expect(withdrawal.ok(), await withdrawal.text()).toBeTruthy();
+    for (const competition of competitions) {
+      const res = await request.get(`/api/trips/${tripId}/tournament-standings?competition=${competition}`);
+      expect(res.ok(), await res.text()).toBeTruthy();
+      const standings = await res.json() as TournamentStandings;
+      expect(standings).toMatchObject({ leaderboardFinal: true, completedRounds: 2 });
+      expect(standings.rows.find(r => r.playerId === playerIds[0])).toMatchObject({
+        position: 1, totalScore: 148, tournamentComplete: true, money: competition === "LOW_NET" ? 100 : 80,
+      });
+      expect(standings.rows.find(r => r.playerId === playerIds[1])).toMatchObject({
+        position: null, totalScore: 78, completedRounds: 1, tournamentComplete: false, money: null,
+      });
+    }
+    await expectWinnings([[firstKey, 0, 1, 30], [firstKey, 1, 2, 10], [secondKey, 0, 1, 20],
+      [netKey, 0, 1, 100], [grossKey, 0, 1, 80]]);
+    const restored = await request.put(path, { data: {
+      participationCorrections: [{ scorecardId, participationStatus: "ACTIVE", withdrawalHoleNumber: null }],
+      playerCorrections: [{ playerId: playerIds[1], holes: second }], refreshHandicaps: false,
+    } });
+    expect(restored.ok(), await restored.text()).toBeTruthy();
+    await expectWinnings(correctedPrizes);
   });
   const disabled = await request.post(`/api/trips/${tripId}/correction-mode/disable`);
   expect(disabled.ok(), await disabled.text()).toBeTruthy();

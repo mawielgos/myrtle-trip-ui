@@ -301,6 +301,10 @@ export function useRoundResultsReport({
         rows.push([scoreGridData.subtitle.replace(/\s*—\s*/g, " - ")]);
       }
 
+      if (scoreGridData.sections.some(section => section.players.some(player => player.netParValues?.some(value => value != null)))) {
+        rows.push(["* Net par for team scoring only; not a played hole or an individual score."]);
+      }
+
       const scoreHeader = ["Team / Player", "Row", ...scoreGridData.holes.map((hole) => String(hole)), "Out", "In", "Total", "Rank"];
       rows.push(scoreHeader);
 
@@ -324,7 +328,7 @@ export function useRoundResultsReport({
           rows.push([
             player.playerName,
             "Gross",
-            ...player.grossValues,
+            ...player.grossValues.map((value, index) => player.netParValues?.[index] != null ? "WD" : value),
             player.grossOut ?? "",
             player.grossIn ?? "",
             player.grossTotal ?? "",
@@ -333,7 +337,7 @@ export function useRoundResultsReport({
           rows.push([
             "",
             "Net",
-            ...player.netValues,
+            ...player.netValues.map((value, index) => player.netParValues?.[index] != null ? `${player.netParValues[index]}*` : value),
             player.netOut ?? "",
             player.netIn ?? "",
             player.netTotal ?? "",

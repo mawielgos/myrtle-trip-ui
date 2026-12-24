@@ -135,7 +135,7 @@ async function assign(f: Fixture, roundId: number) {
     groupTeeTimes: [{ groupNumber: 1, teeTime: "08:00:00", startingHole: 1 }],
   } }));
   const read = async (i = 0) => await (await ok(await f.request.get(`/api/scorecards/${cards[i].scorecardId}`))).json() as ScorecardDetail;
-  const save = async (...scores: number[][]) => {
+  const save = async (...scores: (number | null)[][]) => {
     await ok(await f.request.put(`${path}/scores/bulk`, { data: {
       scorecards: cards.map((c, i) => ({ playerId: c.playerId, holes: scores[i] })),
     } }));
@@ -393,7 +393,7 @@ test("configured DB history uses the same rolling window in handicap cards and s
   expect(await second.read()).toMatchObject({ tripIndex: 9.3, courseHandicap: 9, playingHandicap: 9, netScore: 81 });
 });
 
-test("finalized mid-round withdrawal removes history; restored complete score reinserts exactly one entry", async ({ page, request }) => {
+test("finalized mid-round withdrawal requires an official differential; restoration replaces the history entry", async ({ page, request }) => {
   const f = await setup(request, { indexes: [10, 8] });
   const [id] = await f.start();
   const r = await assign(f, id);
@@ -411,6 +411,19 @@ test("finalized mid-round withdrawal removes history; restored complete score re
   });
   expect(await history()).toMatchObject([{ playerId: f.players[0].id, sourceScoreHistoryEntryId: other!.sourceScoreHistoryEntryId }]);
   expect(await r.read(1)).toMatchObject({ participationStatus: "WITHDRAWN", withdrawalHoleNumber: 9, grossScore: 36 });
+  const results = await (await ok(await request.get(`/api/round-events/round/${id}/results`))).json() as RoundEventsResultResponse;
+  const individuals = results.events.find(e => e.eventType === "INDIVIDUAL_LOW_NET")!.individualResults;
+  expect(individuals.find(p => p.playerId === f.players[1].id)).toMatchObject({ rank: null, grossTotal: null, netTotal: null });
+  expect(individuals.find(p => p.playerId === f.players[0].id)).toMatchObject({ rank: 1 });
+  const fixes = await (await ok(await request.get(`${f.tripPath}/ghin-fixes`))).json();
+  expect(fixes).toHaveLength(1);
+  expect(fixes[0]).toMatchObject({ playerId: f.players[1].id, holesPlayed: 9, differential: null, manualDifferentialRequired: true });
+  await ok(await request.put(`${f.tripPath}/ghin-fixes/${fixes[0].scoreHistoryEntryId}`, { data: {
+    differential: 8.4, partialRoundSignature: fixes[0].partialRoundSignature,
+  } }));
+  expect((await (await ok(await request.get(`${f.tripPath}/ghin-fixes`))).json())).toHaveLength(0);
+  const partialHistory = await history();
+  expect(partialHistory.find(h => h.playerId === f.players[1].id)).toMatchObject({ grossScore: 36, differential: 8.4 });
   await r.correct({
     participationCorrections: [{ scorecardId, participationStatus: "ACTIVE", withdrawalHoleNumber: null }],
     playerCorrections: [{ playerId: f.players[1].id, holes: filled(5) }],
@@ -420,6 +433,33 @@ test("finalized mid-round withdrawal removes history; restored complete score re
   expect(restored.find(h => h.playerId === f.players[0].id)).toEqual(other);
   expect(restored.find(h => h.playerId === f.players[1].id)).toMatchObject({ grossScore: 90, adjustedGrossScore: 90, differential: 18 });
   await showNetResult(page, f, r, 90, 82, 1);
+});
+
+test("official partial-round differential updates only subsequent unscored round handicaps", async ({ request }) => {
+  const f = await setup(request, { indexes: [null], method: "GHIN_PLUS_DB_SCORE_HISTORY", roundCount: 3 });
+  await seedHistory(f);
+  const [firstId, secondId, thirdId] = await f.start();
+  const first = await assign(f, firstId);
+  const second = await assign(f, secondId);
+  const third = await assign(f, thirdId);
+  await ok(await request.patch(`/api/scorecards/${first.cards[0].scorecardId}/participation`, {
+    data: { participationStatus: "WITHDRAWN", withdrawalHoleNumber: 12 },
+  }));
+  await first.save([...Array(12).fill(4), ...Array(6).fill(null)]);
+  await first.finalize();
+  const before = await first.read();
+  expect(before).toMatchObject({ participationStatus: "WITHDRAWN", grossScore: 48 });
+  expect(await second.read()).toMatchObject({ courseHandicap: 11, playingHandicap: 11 });
+  await second.save(filled(5));
+  const started = await second.read();
+  const fixes = await (await ok(await request.get(`${f.tripPath}/ghin-fixes`))).json();
+  expect(fixes).toHaveLength(1);
+  await ok(await request.put(`${f.tripPath}/ghin-fixes/${fixes[0].scoreHistoryEntryId}`, {
+    data: { differential: 6, partialRoundSignature: fixes[0].partialRoundSignature },
+  }));
+  expect(await third.read()).toMatchObject({ courseHandicap: 8, playingHandicap: 8 });
+  expect(await second.read()).toMatchObject({ courseHandicap: 11, playingHandicap: 11, grossScore: started.grossScore, netScore: started.netScore });
+  expect(await first.read()).toEqual(before);
 });
 
 test("delete a planning event without deleting another event's score history for the same golfer", async ({ request }) => {

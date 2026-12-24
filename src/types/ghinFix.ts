@@ -1,5 +1,9 @@
 export interface GhinFixRow {
   scoreHistoryEntryId: number;
+  roundNumber?: number | null;
+  scoreDate?: string | null;
+  courseName?: string | null;
+  partialRoundSignature?: string | null;
   playerId: number | null;
   playerName: string;
   ghinNumber: string | null;

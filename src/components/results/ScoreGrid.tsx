@@ -305,6 +305,11 @@ export default function ScoreGrid({ data }: { data: ScoreGridData }) {
 
   return (
     <table className="score-grid-table" style={validationTableStyle}>
+      {data.sections.some(section => section.players.some(player => player.netParValues?.some(value => value != null))) && (
+        <caption style={{ captionSide: "bottom", textAlign: "left", padding: "6px 0" }}>
+          * Net par for team scoring only; not a played hole or an individual score.
+        </caption>
+      )}
       <colgroup>
         <col style={{ width: "145px" }} />
         <col style={{ width: "48px" }} />
@@ -448,9 +453,9 @@ export default function ScoreGrid({ data }: { data: ScoreGridData }) {
                     {player.grossValues.map((value, index) => (
                       <td
                         key={`gross-${player.key}-${index + 1}`}
-                        style={player.netCellVariants[index] === "wd" ? wdCellStyle : playerGrossCellStyle}
+                        style={player.netCellVariants[index] === "wd" || player.netParValues?.[index] != null ? wdCellStyle : playerGrossCellStyle}
                       >
-                        {player.netCellVariants[index] === "wd" ? "WD" : (value ?? "")}
+                        {player.netCellVariants[index] === "wd" || player.netParValues?.[index] != null ? "WD" : (value ?? "")}
                       </td>
                     ))}
 
@@ -469,8 +474,11 @@ export default function ScoreGrid({ data }: { data: ScoreGridData }) {
                         style={getNetCellDisplayStyle(
                           player.netCellVariants[index] ?? "default",
                         )}
+                        title={player.netParValues?.[index] != null ? "Net par — team scoring only" : undefined}
                       >
-                        {player.netCellVariants[index] === "wd" ? "WD" : (value ?? "")}
+                        {player.netParValues?.[index] != null
+                          ? `${player.netParValues[index]}*`
+                          : player.netCellVariants[index] === "wd" ? "WD" : (value ?? "")}
                       </td>
                     ))}
 

@@ -680,7 +680,7 @@ export default function RoundPlayerScoringSection(props: Props) {
                 }}
                 title={
                   totalDisplay.includes("(")
-                    ? "Partial total for a mid-round withdrawal. Team holes after the WD use the remaining eligible players."
+                    ? "Partial total for a mid-round withdrawal. Unplayed holes are not individual scores."
                     : undefined
                 }
               >

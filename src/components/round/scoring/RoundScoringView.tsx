@@ -51,7 +51,7 @@ export default function RoundScoringView(props: Props) {
   const scrambleGameLabel = `${scrambleTeamSize}-Person Scramble`;
   const scrambleModeLabel = scrambleEntryMode === "TOTAL" ? "Scoring Mode: Total Team Score" : "Scoring Mode: Hole-by-Hole";
   const eventRoundLabel = formatEventRoundLabel(eventRoundNumber, status.roundId);
-  const actionProps = { scoringReadOnly, finalized: status.finalized, canFinalize, hasIncompleteScorecards, isScramble, readinessBlocksScoring, showSaveButton, saveDisabled, saveButtonLabel, saving, refreshHandicapsDisabled, refreshingHandicaps, hasChanges, finalizeDisabled, finalizing, handleSaveScores, handleRefreshHandicaps, handleFinalizeRound };
+  const actionProps = { format: status.format, scoringReadOnly, finalized: status.finalized, canFinalize, hasIncompleteScorecards, isScramble, readinessBlocksScoring, showSaveButton, saveDisabled, saveButtonLabel, saving, refreshHandicapsDisabled, refreshingHandicaps, hasChanges, finalizeDisabled, finalizing, handleSaveScores, handleRefreshHandicaps, handleFinalizeRound };
   return (
     <div style={pageContainerWideStyle} className={`gem-workflow gem-round-scoring${cardLayout ? " gem-scorecards" : ""}`}>
       <PageHeader title="Round Scoring" subtitle={`${eventRoundLabel}${status.courseName ? ` • ${status.courseName}` : ""}${status.teeName ? ` • ${status.teeName}` : ""}${status.roundDate ? ` • ${status.roundDate}` : ""}`} actions={<>

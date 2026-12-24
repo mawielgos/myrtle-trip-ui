@@ -9,6 +9,11 @@ export function formatNullableNumber(value: number | null | undefined, digits = 
 
 export function buildRowHint(row: GhinFixRow): string {
   const parts: string[] = [];
+  if (row.partialRoundSignature) {
+    parts.push(`Round ${row.roundNumber ?? "?"} — partial score`);
+    if (row.scoreDate) parts.push(row.scoreDate);
+    if (row.courseName) parts.push(row.courseName);
+  }
   if (row.scoreType) parts.push(`Type ${row.scoreType}`);
   if (row.holesPlayed != null) parts.push(`${row.holesPlayed} holes`);
   if (row.postingOrder != null) parts.push(`Posting ${row.postingOrder}`);

@@ -204,4 +204,18 @@ describe("Round results characterization", () => {
       perPlayerAmount: 2500,
     });
   });
+  it("reports the actual cent range for differently rounded team shares", () => {
+    const winnings: PrizeWinningResponse[] = [41.67, 41.67, 41.67, 41.66].map((amount, i) => ({
+      gameKey: "middle-man", gameName: "Middle Man", eventType: "TEAM_MIDDLE_MAN",
+      teamId: 1, teamName: "Team 1", playerId: i + 1, playerName: `Player ${i + 1}`,
+      sourceRank: 1, amount,
+    }));
+    const [group] = logic.buildPrizePayoutGroups(winnings);
+    expect(group.totalAmount).toBeCloseTo(166.67, 8);
+    expect(logic.formatTeamPrizePerPlayer(group.entries[0])).toBe("$41.66–$41.67 per player");
+
+    const [equal] = logic.buildPrizePayoutGroups(winnings.map(w => ({ ...w, amount: 62.5 })));
+    expect(logic.formatTeamPrizePerPlayer(equal.entries[0])).toBe("$62.50 per player");
+  });
+
 });

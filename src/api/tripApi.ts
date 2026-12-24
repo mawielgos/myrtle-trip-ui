@@ -92,6 +92,7 @@ export interface SavePlannedRoundItem {
 
 export interface SaveGhinFixRequest {
   differential: number;
+  partialRoundSignature?: string;
 }
 
 type TripReadinessApiResponse = {

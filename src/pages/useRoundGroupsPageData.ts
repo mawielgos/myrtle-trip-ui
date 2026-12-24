@@ -10,6 +10,7 @@ import type {
 import {
   getBackendErrorMessage,
   getDefaultTeeForGender,
+  initializeGroupDraft,
   normalizeGroups,
   type UiGroup,
 } from "./roundGroupsLogic";
@@ -53,7 +54,7 @@ export function useRoundGroupsPageData({
     setRoundStatus(response.round);
     setReadiness(response.readiness ?? null);
     const savedGroups = normalizeGroups(response.groups, roundPlayers, nextDefaultRoundTeeId);
-    setGroups(savedGroups);
+    setGroups(initializeGroupDraft(response, savedGroups));
     setSavedTeeTimeSettings(deriveTeeTimeGeneratorSettings(savedGroups));
     setAllRoundPlayers(roundPlayers);
     setRoundFormat(response.round.format ?? null);

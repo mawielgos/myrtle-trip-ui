@@ -231,16 +231,6 @@ export default function RoundGroupsBody({
                 disabled={editingDisabled} onClick={() => removePlayerFromGroup(player.playerId, groupNumber)}>Hold</button>
             )}
           </div>
-          {!readOnly && groupNumber == null && (
-            <div className="gem-player-actions">
-              <button type="button" className="gem-mini-action" disabled={editingDisabled || dirty}
-                title={dirty ? "Save group changes before marking no-show" : "Player did not show up for this round"}
-                onClick={() => void handleParticipationChange(player, "NO_SHOW")}>No-Show</button>
-              <button type="button" className="gem-mini-action gem-hold-action" disabled={editingDisabled || dirty}
-                title={dirty ? "Save group changes before marking withdrawn" : "Player withdrew/cancelled for this round"}
-                onClick={() => void handleParticipationChange(player, "WITHDRAWN")}>Withdraw</button>
-            </div>
-          )}
         </td>
       </tr>
     );
@@ -388,6 +378,33 @@ export default function RoundGroupsBody({
           </div>
         </section>
       </div>
+
+      {!readOnly && unassignedPlayers.length > 0 && (
+        <details className="gem-unavailable-panel gem-round-availability">
+          <summary>Round Availability</summary>
+          {dirty && <p className="gem-panel-hint">Save group changes before updating player availability.</p>}
+          <table className="gem-unavailable-table">
+            <thead><tr><th>Unassigned golfer</th><th>Action</th></tr></thead>
+            <tbody>
+              {unassignedPlayers.map(player => (
+                <tr key={player.playerId}>
+                  <td><strong>{player.playerName}</strong></td>
+                  <td>
+                    <div className="gem-availability-actions">
+                      <button type="button" className="gem-mini-action" disabled={editingDisabled || dirty}
+                        title="Player did not show up for this round"
+                        onClick={() => void handleParticipationChange(player, "NO_SHOW")}>No-Show</button>
+                      <button type="button" className="gem-mini-action" disabled={editingDisabled || dirty}
+                        title="Player withdrew/cancelled for this round"
+                        onClick={() => void handleParticipationChange(player, "WITHDRAWN")}>Withdraw</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
 
       {unavailablePlayers.length > 0 && (
         <section className="gem-unavailable-panel">

@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getRoundSetupStatus } from "../api/roundSetupApi";
 import type { RoundSetupStatusResponse } from "../types/round";
+import { initializeGroupDraft } from "./roundGroupsLogic";
 import { useRoundGroupsInteractions } from "./useRoundGroupsInteractions";
 import { useRoundGroupsPageData } from "./useRoundGroupsPageData";
 
@@ -137,6 +138,64 @@ describe("Round Groups initial loading", () => {
     expect(result.current.interactions.dirty).toBe(false);
     expect(result.current.interactions.unassignedPlayers).toHaveLength(0);
     expect(result.current.data.groups[0].players.map(p => p.playerId)).toEqual([27]);
+  });
+
+  it("creates four empty drop targets in a new 16-player group-based competition", async () => {
+    const snapshot = unassignedSnapshot();
+    snapshot.round.format = "ONE_TWO_THREE";
+    snapshot.readiness.requiresTeams = true;
+    snapshot.readiness.expectedTeamSize = 4;
+    const player = snapshot.round.players![0];
+    snapshot.round.players = Array.from({ length: 18 }, (_, index) => ({
+      ...player, playerId: index + 1, scorecardId: index + 101,
+      playerName: `Golfer ${index + 1}`,
+      participationStatus: index === 16 ? "WITHDRAWN" : index === 17 ? "NO_SHOW" : "ACTIVE",
+    }));
+    snapshot.groups.groups = [];
+    const initial = deferred<RoundSetupStatusResponse>();
+    getSetupStatus.mockReturnValue(initial.promise);
+    const { result } = renderGroupsEditor();
+    await act(async () => { initial.resolve(snapshot); });
+
+    expect(result.current.data.groups.map(group => group.groupNumber)).toEqual([1, 2, 3, 4]);
+    expect(result.current.data.groups.every(group => group.players.length === 0)).toBe(true);
+    expect(result.current.interactions.unassignedPlayers).toHaveLength(16);
+    expect(result.current.interactions.dirty).toBe(false);
+    const first = result.current.interactions.unassignedPlayers[0];
+    act(() => result.current.interactions.movePlayerToGroup(first, 1));
+    expect(result.current.data.groups[0].players[0].playerId).toBe(first.playerId);
+    expect(result.current.interactions.dirty).toBe(true);
+    act(() => result.current.interactions.handleSuggestGroups());
+    expect(result.current.data.groups.map(group => group.players.length)).toEqual([4, 4, 4, 4]);
+    expect(result.current.interactions.unassignedPlayers).toHaveLength(0);
+
+    // Reverting before save recreates only empty slots, not assigned groups.
+    await act(async () => { await result.current.data.reloadPageState(); });
+    expect(result.current.interactions.dirty).toBe(false);
+    expect(result.current.interactions.unassignedPlayers).toHaveLength(16);
+    expect(result.current.data.groups.map(group => group.players.length)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("does not invent groups for a finalized, locked or separately assigned team round", () => {
+    const snapshot = unassignedSnapshot();
+    snapshot.groups.groups = [];
+    const savedGroups: ReturnType<typeof initializeGroupDraft> = [];
+    const scenarios: RoundSetupStatusResponse[] = [
+      { ...snapshot, round: { ...snapshot.round, finalized: true } },
+      { ...snapshot, round: { ...snapshot.round, tripLocked: true } },
+      { ...snapshot, round: { ...snapshot.round, format: "TWO_MAN_LOW_NET" } },
+      { ...snapshot, round: { ...snapshot.round, format: "TEAM_SCRAMBLE" } },
+      { ...snapshot, readiness: { ...snapshot.readiness, hasScrambleEvent: true } },
+      { ...snapshot, teamAssignment: { ...snapshot.teamAssignment, teams: [{
+        roundTeamId: 8, teamNumber: 1, teamName: "Team 1",
+        players: [{ playerId: 27, playerName: "Test Player", scorecardId: 101 }],
+      }] } },
+    ];
+    for (const scenario of scenarios) {
+      expect(initializeGroupDraft(scenario, savedGroups)).toBe(savedGroups);
+    }
+    const existing = [{ groupId: 1, groupNumber: 1, teeTime: "11:00", startingHole: 1, players: [] }];
+    expect(initializeGroupDraft(snapshot, existing)).toBe(existing);
   });
 
   it("initializes tee-time controls from persisted groups without changing a local draft", async () => {

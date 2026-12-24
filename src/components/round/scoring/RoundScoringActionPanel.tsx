@@ -3,6 +3,7 @@ import { buttonStyle, primaryButtonStyle } from "../../../styles/uiStyles";
 import { actionHintStyle, disabledButtonStyle, scoreActionPanelStyle, stickyTopActionPanelStyle, topButtonRowStyle } from "./roundScoringViewStyles";
 
 type Props = {
+  format?: string | null;
   location: "top" | "bottom"; scoringReadOnly: boolean; finalized: boolean; canFinalize: boolean;
   hasIncompleteScorecards: boolean; isScramble: boolean; readinessBlocksScoring: boolean; showSaveButton: boolean;
   saveDisabled: boolean; saveButtonLabel: string; saving: boolean; refreshHandicapsDisabled: boolean; refreshingHandicaps: boolean;
@@ -26,7 +27,9 @@ export default function RoundScoringActionPanel(props: Props) {
                   ? "Enter a score for every scramble team before finalizing."
                   : location === "bottom"
                     ? "Enter all required scores before finalizing."
-                    : "Enter all required holes for every active player before finalizing. Mark mid-round withdrawals as WD after their last completed hole. The Total column shows partial scores for mid-round withdrawals, such as 58 (13h). For 4-Man 2-Low Net, holes after a WD use the lowest 2 net scores from the remaining eligible players."
+                    : "Enter all required holes for every active player before finalizing. Mark mid-round withdrawals as WD after their last completed hole. The Total column shows partial scores for mid-round withdrawals, such as 58 (13h). " + (props.format === "MIDDLE_MAN" || props.format === "TEAM_MIDDLE_MAN"
+                        ? "Middle Man uses net par for one mid-round withdrawal's unplayed holes (team scoring only)."
+                        : "Team scoring after a withdrawal follows the round's scoring format.")
                 : readinessBlocksScoring
                   ? "Resolve the readiness items before finalizing this round."
                   : "Save score changes before finalizing."}

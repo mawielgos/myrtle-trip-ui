@@ -634,7 +634,7 @@ return (
       >
         {!standings.leaderboardFinal
           ? "Winnings remain blank until all tournament rounds are complete."
-          : "Winnings shown only after the full tournament is complete."}
+          : "Only golfers who completed every selected tournament round are eligible for tournament winnings."}
       </div>
     </div>
 

@@ -2,6 +2,7 @@ import type { TeamGameResult } from "../types/round";
 import type { PrizeWinningResponse } from "../types/trip";
 import type { IndividualEventResult, RoundEventResultResponse, RoundEventSnapshotRow } from "../types/roundEvent";
 import { formatGameDescription } from "../utils/gameFormat";
+import { formatCurrencyCents } from "../utils/moneyFormat";
 
 // Presentation order only: preserve the persisted result order and all tie ranks.
 export function sortByPlace<T>(rows: readonly T[], place: (row: T) => number | null | undefined): T[] {
@@ -22,6 +23,8 @@ export type PrizePayoutEntry = {
   memberNames: string[];
   totalAmount: number;
   perPlayerAmount: number | null;
+  perPlayerMinAmount?: number;
+  perPlayerMaxAmount?: number;
 };
 
 export type PrizePayoutGroup = {
@@ -225,6 +228,8 @@ export function buildPrizePayoutGroups(winnings: PrizeWinningResponse[]): PrizeP
       const memberName = winning.playerName?.trim();
       if (memberName && !entry.memberNames.includes(memberName)) entry.memberNames.push(memberName);
       entry.totalAmount += amount;
+      entry.perPlayerMinAmount = Math.min(entry.perPlayerMinAmount ?? amount, amount);
+      entry.perPlayerMaxAmount = Math.max(entry.perPlayerMaxAmount ?? amount, amount);
       entry.amount = amount;
       entry.perPlayerAmount = entry.memberNames.length > 0 ? entry.totalAmount / entry.memberNames.length : amount;
     } else {
@@ -242,4 +247,14 @@ export function buildPrizePayoutGroups(winnings: PrizeWinningResponse[]): PrizeP
       return a.resultName.localeCompare(b.resultName);
     }),
   })).sort((a, b) => a.eventName.localeCompare(b.eventName));
+}
+
+/** Display actual recipient amounts, not a rounded average, for uneven cent splits. */
+export function formatTeamPrizePerPlayer(entry: PrizePayoutEntry): string {
+  if (entry.memberNames.length === 0 || entry.perPlayerAmount == null) return "Team payout total";
+  const min = entry.perPlayerMinAmount ?? entry.perPlayerAmount;
+  const max = entry.perPlayerMaxAmount ?? entry.perPlayerAmount;
+  return min === max
+    ? `${formatCurrencyCents(min)} per player`
+    : `${formatCurrencyCents(min)}–${formatCurrencyCents(max)} per player`;
 }

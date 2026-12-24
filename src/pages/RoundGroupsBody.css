@@ -144,7 +144,6 @@
 .gem-player-controls select { width: 100%; font-size: 12px; height: 29px; padding: 3px 6px; }
 .gem-player-tee { grid-column: 1 / -1; font-size: 12px; line-height: 1.35; color: var(--board-muted); overflow-wrap: anywhere; }
 .gem-tee-warning { color: #9a3412; font-size: 12px; }
-.gem-player-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
 .gem-mini-action {
   background: white;
   border: 1px solid #cbd6dd;
@@ -190,7 +189,6 @@
   .gem-hold-list { max-height: 350px; }
   .gem-group-grid { grid-template-columns: minmax(0, 1fr); }
   .gem-player-controls select, .gem-mini-action { min-height: 36px; }
-  .gem-player-actions { gap: 8px; }
   .gem-group-settings-block { flex-basis: 100%; }
   .gem-unavailable-panel { overflow-x: auto; }
 }
@@ -220,11 +218,16 @@
 .gem-hold-populated > .gem-panel-hint { margin: 0 4px 6px; }
 .gem-hold-populated .gem-hold-list { max-height: 214px; min-height: 0; overflow-y: auto; }
 .gem-hold-table { display: block; }
-.gem-hold-table tbody { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,220px),1fr)); gap: 7px; }
+.gem-hold-table tbody { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,190px),1fr)); gap: 5px; }
 .gem-hold-table tr { display: table; table-layout: fixed; border: 1px solid var(--board-line); border-radius: 7px; width: 100%; background: #f8fafb; }
 .gem-hold-table tr td { border: 0; }
 .gem-hold-panel .gem-player-controls { grid-template-columns: minmax(0,1fr) minmax(70px,86px); }
-.gem-hold-panel .gem-player-actions { margin-top: 4px; }
+.gem-hold-table .gem-player-identity { margin-bottom: 3px; }
+.gem-round-availability { overflow: hidden; }
+.gem-round-availability summary { padding: 9px 13px; color: var(--board-navy); font-size: 13px; font-weight: 700; cursor: pointer; }
+.gem-round-availability summary:focus-visible { outline: 2px solid var(--board-blue); outline-offset: -2px; }
+.gem-round-availability > .gem-panel-hint { margin: 0 13px 8px; }
+.gem-availability-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .gem-group-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%,246px), 1fr)); gap: 10px; }
 .gem-group-card-header { padding: 8px 9px; gap: 5px 8px; }
 .gem-card-title { gap: 5px; }
@@ -252,6 +255,7 @@
   .gem-hold-empty { flex-wrap: wrap; gap: 6px; }
   .gem-hold-empty .gem-hold-list { flex: 1 1 100%; }
   .gem-hold-populated .gem-hold-list { max-height: 300px; }
+  .gem-hold-table tbody { grid-template-columns: repeat(auto-fill,minmax(min(100%,220px),1fr)); gap: 7px; }
   .gem-group-grid { grid-template-columns: minmax(0,1fr); }
   .gem-player-controls select, .gem-mini-action { min-height: 34px; }
   .gem-empty-slot td { height: 62px; }

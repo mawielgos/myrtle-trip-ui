@@ -16,6 +16,8 @@ export type ScoreGridPlayerRow = {
   courseHandicap?: number | null;
   grossValues: Array<number | null | undefined>;
   netValues: Array<number | null | undefined>;
+  /** Team-only net pars, deliberately separate from individual score values. */
+  netParValues?: Array<number | null>;
   grossOut?: number | string | null;
   grossIn?: number | string | null;
   grossTotal?: number | string | null;

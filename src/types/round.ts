@@ -391,6 +391,8 @@ export interface RoundSetupStatusResponse {
 }
 
 export interface HoleGameResult {
+  middleManNetPars?: Record<string, number> | null;
+  countedPlayerIds?: number[] | null;
   holeNumber: number;
   grossScore: number;
   netScore: number;

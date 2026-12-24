@@ -56,6 +56,7 @@ const compactTeeSelectStyle: React.CSSProperties = {
   minWidth: 0,
   width: "100%",
   height: "28px",
+  padding: "3px 8px",
   fontSize: "13px",
 };
 

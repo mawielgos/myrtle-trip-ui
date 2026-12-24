@@ -32,7 +32,7 @@ async function ok(response: APIResponse) {
   return response;
 }
 
-async function createTeamRound(request: APIRequestContext, format: TeamFormat, shortTeam = false) {
+async function createTeamRound(request: APIRequestContext, format: TeamFormat, shortTeam = false, assignTeams = true) {
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const playerIds: number[] = [];
   const playerCount = format.teamSize * 2 - (shortTeam ? 1 : 0);
@@ -123,6 +123,12 @@ async function createTeamRound(request: APIRequestContext, format: TeamFormat, s
     return result.groups.sort((a, b) => a.groupNumber - b.groupNumber);
   };
   const readiness = async () => await (await ok(await request.get(`${roundPath}/readiness`))).json() as RoundReadinessResponse;
+
+  if (!assignTeams) {
+    const teams = await readTeams();
+    expect(teams).toHaveLength(0);
+    return { request, tripId, roundId, roundPath, cards, teams, format, readTeams, readGroups, readiness };
+  }
 
   await ok(await request.put(`${roundPath}/teams`, { data: assignment }));
   const teams = await readTeams();
@@ -345,6 +351,60 @@ test("2-Man Low Net: drag golfers through the team holding area and persist the 
   await expect(firstTeam.getByTestId(`team-player-${ids[3]}`)).toBeVisible();
   await expect(secondTeam.getByTestId(`team-player-${ids[1]}`)).toBeVisible();
   expect(await verifyPersisted()).toEqual(savedGroups);
+});
+
+test("4-Man One-Two-Three: start with empty group slots before any teams exist", async ({ page, request }) => {
+  const f = await createTeamRound(request, {
+    eventType: "TEAM_ONE_TWO_THREE", format: "ONE_TWO_THREE", name: "One-Two-Three", teamSize: 4,
+  }, false, false);
+  const ids = f.cards.map(card => card.playerId);
+  const expected = [ids.slice(0, 4), ids.slice(4)];
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await page.goto(`/rounds/${f.roundId}/groups`);
+  const firstGroup = page.getByRole("article", { name: "Group 1", exact: true });
+  const secondGroup = page.getByRole("article", { name: "Group 2", exact: true });
+  const golfer = (id: number) => page.getByTestId(`group-player-${id}`);
+  const hold = page.getByRole("heading", { name: "Unassigned Players" }).locator("xpath=ancestor::section[1]");
+  await expect(firstGroup.getByText("Drop golfer here")).toHaveCount(4);
+  await expect(secondGroup.getByText("Drop golfer here")).toHaveCount(4);
+  await expect(hold.getByRole("button", { name: /^(No-Show|Withdraw)$/ })).toHaveCount(0);
+  const availability = page.locator("details.gem-round-availability");
+  await expect(availability).toBeVisible();
+  await expect(availability).not.toHaveAttribute("open", "");
+  await availability.getByText("Round Availability", { exact: true }).click();
+  await expect(availability.getByRole("button", { name: "No-Show", exact: true }).first()).toBeEnabled();
+  await expect(availability.getByRole("button", { name: "Withdraw", exact: true }).first()).toBeEnabled();
+  await availability.getByText("Round Availability", { exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByRole("button", { name: "Suggest Groups", exact: true })).toBeEnabled();
+  expect(await f.readTeams()).toHaveLength(0);
+
+  await golfer(ids[0]).getByTitle("Drag golfer", { exact: true })
+    .dragTo(firstGroup.getByText("Drop golfer here").first(), { steps: 20 });
+  await expect(firstGroup.getByTestId(`group-player-${ids[0]}`)).toBeVisible();
+  for (let i = 1; i < ids.length; i++) {
+    await hold.getByTestId(`group-player-${ids[i]}`).getByRole("combobox", { name: "Move to group" })
+      .selectOption(i < 4 ? "1" : "2");
+  }
+  await page.getByLabel("First tee time", { exact: true }).fill("12:45");
+  await page.getByRole("button", { name: "Generate Tee Times", exact: true }).click();
+  const [saved] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "PUT" &&
+      new URL(response.url()).pathname === `${f.roundPath}/groups`),
+    page.getByRole("button", { name: "Save Groups", exact: true }).first().click(),
+  ]);
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+  const groups = await f.readGroups();
+  expect(groups.map(group => group.players.map(player => player.playerId))).toEqual(expected);
+  expect(groups.map(group => group.teeTime?.slice(0, 5))).toEqual(["12:45", "12:55"]);
+  const teams = await f.readTeams();
+  expect(teams.map(team => team.players.map(player => player.playerId))).toEqual(expected);
+  expect(await f.readiness()).toMatchObject({ groupsReady: true, teamsReady: true, readyForScoring: true });
+  await page.reload();
+  await expect(firstGroup.getByTestId(`group-player-${ids[0]}`)).toBeVisible();
+  await expect(secondGroup.getByTestId(`group-player-${ids[7]}`)).toBeVisible();
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 });
 
 test("4-Man One-Two-Three: drag golfers between groups and persist competition teams and tee sheet", async ({ page, request }) => {
@@ -571,6 +631,28 @@ test("4-Man 2-Low Net: withdrawal after nine holes uses remaining teammates and 
     { total: 126, placement: 1, holes: filled(7), points: 18 },
     { total: 162, placement: 2, holes: filled(9), points: 0 },
   ]);
+});
+
+test("Middle Man: withdrawal after eleven holes uses team-only net par", async ({ page, request }) => {
+  const f = await createTeamRound(request, strokeCases[3]);
+  const wd = f.cards[2];
+  const complete = [3, 4, 5, 6, 4, 5, 6, 7].map(score => filled(score));
+  const partial = complete.map((holes, i) => holes.map((score, h) => i === 2 && h >= 11 ? null : score));
+  await ok(await request.patch(`/api/scorecards/${wd.scorecardId}/participation`, {
+    data: { participationStatus: "WITHDRAWN", withdrawalHoleNumber: 11 },
+  }));
+  await saveIndividualScores(f, partial);
+  await expectPlayerScores(f, partial);
+  await finalize(f);
+  await expectTeamResults(page, f, [
+    { total: 155, placement: 1, holes: [...filled(9, 11), ...filled(8, 7)], points: 18 },
+    { total: 198, placement: 2, holes: filled(11), points: 0 },
+  ]);
+  await expect(page.locator(".score-grid-table").getByText("4*", { exact: true })).toHaveCount(7);
+  await expect(page.locator(".score-grid-table").getByText(/Net par for team scoring only/)).toBeVisible();
+  await expectPlayerScores(f, partial);
+  const card = await (await ok(await request.get(`/api/scorecards/${wd.scorecardId}`))).json();
+  expect(card).toMatchObject({ participationStatus: "WITHDRAWN", withdrawalHoleNumber: 11, grossScore: 55 });
 });
 
 test("4-Man Scramble short team: require and persist the extra-shot rotation exception", async ({ page, request }) => {

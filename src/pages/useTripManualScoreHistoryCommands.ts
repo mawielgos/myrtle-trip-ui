@@ -101,8 +101,11 @@ export function useTripManualScoreHistoryCommands({
       ? parseRequiredNumber(row.postingOrder, "Seq", rowNumber)
       : postingOrderFallback;
 
-    if (holesPlayed !== 9 && holesPlayed !== 18) {
-      throw new Error(`Row ${rowNumber}: Holes must be 9 or 18.`);
+    if (!Number.isInteger(holesPlayed) || holesPlayed < 9 || holesPlayed > 18) {
+      throw new Error(`Row ${rowNumber}: Holes must be between 9 and 18.`);
+    }
+    if (holesPlayed < 18 && differential == null) {
+      throw new Error(`Row ${rowNumber}: Partial rounds require the official 18-hole differential.`);
     }
     if (postingOrder != null && postingOrder <= 0) {
       throw new Error(`Row ${rowNumber}: Seq must be greater than zero.`);

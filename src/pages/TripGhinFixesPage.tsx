@@ -36,7 +36,7 @@ export default function TripGhinFixesPage() {
     <div style={pageContainerMediumStyle}>
       <PageHeader
         title="GHIN Fixes Review"
-        subtitle={`${tripName} — review unresolved frozen GHIN differentials before the event can move to In Progress.`}
+        subtitle={`${tripName} — review missing GHIN differentials and eligible partial event rounds.`}
         actions={
           <>
             <TripDetailButton tripId={numericTripId} onBeforeNavigate={confirmIfNeeded} />
@@ -74,14 +74,14 @@ export default function TripGhinFixesPage() {
 
       {outstandingCount > 0 ? (
         <div style={warningBoxStyle}>
-          Enter one or more manual differentials, then save each row individually or use
-          Save All Fixes to clear multiple GHIN fixes at once. When the count reaches
-          zero, the event start block is removed.
+          Enter the official 18-hole equivalent differential from GHIN. For a partial event round,
+          confirm that the withdrawal was valid and a complete rated nine was played.
+          Partial rounds are excluded from the Event Index until saved; they do not block round finalization.
+          Frozen GHIN imports must still be resolved before starting the event.
         </div>
       ) : (
         <div style={successBoxStyle}>
-          All GHIN manual fixes are complete. This trip is no longer blocked by GHIN
-          differential review.
+          All GHIN manual fixes are complete.
         </div>
       )}
 

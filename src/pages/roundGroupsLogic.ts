@@ -3,6 +3,7 @@ import type {
   RoundGroupPageResponse,
   RoundPlayerStatusResponse,
   RoundReadinessResponse,
+  RoundSetupStatusResponse,
   RoundTeeOption,
 } from "../types/round";
 import {
@@ -173,6 +174,38 @@ export function normalizeGroups(
       ),
     }))
     .sort((a, b) => a.groupNumber - b.groupNumber);
+}
+
+/**
+ * A fresh group-based round can have no persisted groups or teams yet.
+ * Provide local drop targets until Save Groups creates the real groups (and,
+ * for foursome competitions, their corresponding teams). Never change the
+ * saved team-derived workflows or manufacture slots for a locked round.
+ */
+export function initializeGroupDraft(
+  response: RoundSetupStatusResponse,
+  savedGroups: UiGroup[],
+): UiGroup[] {
+  const { round, readiness, teamAssignment } = response;
+  if (
+    savedGroups.length > 0 ||
+    round.finalized ||
+    round.tripLocked === true ||
+    isTwoManRound(readiness, round.format) ||
+    isScrambleRound(readiness, round.format) ||
+    (teamAssignment?.teams ?? []).some(team => team.players.length > 0)
+  ) {
+    return savedGroups;
+  }
+
+  const activeCount = (round.players ?? []).filter(isActiveRoundPlayer).length;
+  return Array.from({ length: Math.ceil(activeCount / 4) }, (_, index) => ({
+    groupId: -(index + 1), // Local identity only; saves use the group number.
+    groupNumber: index + 1,
+    teeTime: null,
+    startingHole: null,
+    players: [],
+  }));
 }
 
 export function buildUnassignedPlayers(
