@@ -12,6 +12,7 @@ export interface ManualScoreHistoryEntry {
   includedInMyrtleCalc: boolean;
   holesPlayed: number;
   postingOrder?: number | null;
+  scoreType?: string | null;
 }
 
 export interface SaveManualScoreHistoryEntryRequest {
@@ -26,6 +27,7 @@ export interface SaveManualScoreHistoryEntryRequest {
   includedInMyrtleCalc: boolean;
   holesPlayed: number;
   postingOrder?: number | null;
+  scoreType?: string | null;
 }
 
 

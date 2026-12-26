@@ -1,3 +1,4 @@
+import { detailedGhinPaste, lookupGhinPaste } from "../src/pages/ghinScorePasteFixtures";
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { RoundScorecardSummary, ScorecardDetail } from "../src/types/round";
@@ -578,4 +579,72 @@ test("concurrent prize setup reads create each round and tournament prize schedu
   }
   const persisted = await (await ok(await request.get(prizePath))).json() as Schedule[];
   expect(signature(persisted)).toEqual(signature(first!));
+});
+
+test("GHIN paste imports both views and replaces only the chosen golfer before scoring", async ({ page, request }) => {
+  const f = await setup(request, { indexes: [null, null], method: "GHIN_HISTORY" });
+  const firstId = f.players[0].id, secondId = f.players[1].id;
+  const firstRows = () => f.readHistory().then(rows => rows.filter(row => row.playerId === firstId));
+  const secondRows = () => f.readHistory().then(rows => rows.filter(row => row.playerId === secondId));
+  await page.goto(`/trips/${f.tripId}/manual-score-history`);
+  const panel = page.getByRole("region", { name: "Paste GHIN Scores" });
+  const select = panel.getByLabel("Golfer");
+  const input = panel.getByLabel("GHIN Revision Scores");
+  const table = panel.getByRole("table", { name: "GHIN score preview" });
+  await expect(select.getByRole("option", { name: f.players[0].name })).toBeAttached();
+  await select.selectOption(String(firstId));
+  await input.fill(detailedGhinPaste);
+  await panel.getByRole("button", { name: "Preview Scores" }).click();
+  await expect(table.getByRole("row")).toHaveCount(21);
+  await expect(table.getByRole("row").filter({ hasText: "Willow Hill Golf Course" })).toContainText("12.8");
+  expect(await firstRows()).toHaveLength(0);  // preview has no writes
+  await panel.getByRole("button", { name: "Commit GHIN Scores" }).click();
+  await expect(panel.getByRole("status")).toHaveText(`20 GHIN scores committed for ${f.players[0].name}.`);
+  const initial = await firstRows();
+  expect(initial).toHaveLength(20);
+  expect(initial[0]).toMatchObject({ scoreDate: "2026-11-10", grossScore: 87, scoreType: "H", postingOrder: 1 });
+  expect(initial[9]).toMatchObject({ scoreDate: "2026-10-19", grossScore: 40, scoreType: "N", holesPlayed: 9, differential: 12.8 });
+
+  await select.selectOption(String(secondId));
+  await input.fill(lookupGhinPaste);
+  await panel.getByRole("button", { name: "Preview Scores" }).click();
+  await expect(table.getByRole("row")).toHaveCount(21);
+  await panel.getByRole("button", { name: "Commit GHIN Scores" }).click();
+  await expect(panel.getByRole("status")).toHaveText(`20 GHIN scores committed for ${f.players[1].name}.`);
+  const peer = await secondRows();
+  expect(peer).toHaveLength(20);
+  expect(peer[19]).toMatchObject({ scoreDate: "2026-07-01", differential: 18.1, courseName: "Unknown Course", postingOrder: 20 });
+  expect(await firstRows()).toEqual(initial);
+
+  // A second paste for the first golfer requires explicit confirmation.
+  await select.selectOption(String(firstId));
+  await input.fill(lookupGhinPaste);
+  await panel.getByRole("button", { name: "Preview Scores" }).click();
+  await panel.getByRole("button", { name: "Commit GHIN Scores" }).click();
+  const dialog = page.getByRole("dialog", { name: "Replace GHIN Score History" });
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await firstRows()).toEqual(initial);
+  await panel.getByRole("button", { name: "Commit GHIN Scores" }).click();
+  await dialog.getByRole("button", { name: "Replace History" }).click();
+  await expect(panel.getByRole("status")).toHaveText(`20 GHIN scores committed for ${f.players[0].name}.`);
+  const replaced = await firstRows();
+  expect(replaced).toHaveLength(20);
+  expect(replaced[0]).toMatchObject({ scoreDate: "2026-11-01", grossScore: 91, differential: 24.2, postingOrder: 1 });
+  expect(replaced.every(row => !initial.some(old => old.scoreHistoryEntryId === row.scoreHistoryEntryId))).toBe(true);
+  expect(await secondRows()).toEqual(peer);
+  await page.reload();
+  await expect(panel.getByText("20 committed scores")).toHaveCount(0); // choose golfer after reload
+  await select.selectOption(String(firstId));
+  await expect(panel.getByText("20 committed scores", { exact: true })).toBeVisible();
+
+  const [roundId] = await f.start();
+  const r = await assign(f, roundId);
+  await r.save(filled(5), filled(5));
+  const rejected = await request.put(`${f.historyPath}/ghin-paste/${firstId}`, { data: {
+    expectedEntryIds: replaced.map(row => row.scoreHistoryEntryId),
+    entries: [{ ...historyInput(f, 91, "2026-11-01", "", 1), scoreType: "A", differential: 24.2 }],
+  } });
+  expect(rejected.ok()).toBeFalsy();
+  expect(await firstRows()).toEqual(replaced);
+  expect(await secondRows()).toEqual(peer);
 });

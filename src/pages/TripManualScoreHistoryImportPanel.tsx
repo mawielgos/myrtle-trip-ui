@@ -135,7 +135,7 @@ export default function TripManualScoreHistoryImportPanel({
             <tr>
               <th style={{ ...thStyle, width: "170px" }}>Player</th>
               <th style={{ ...thStyle, width: "48px" }}>Seq</th>
-              <th style={{ ...thStyle, width: "88px" }}>Score Date</th>
+              <th style={{ ...thStyle, width: "115px" }}>Score Date</th>
               <th style={{ ...thStyle, width: "180px" }}>Course Name</th>
               <th style={{ ...thStyle, width: "72px" }}>Score</th>
               <th style={{ ...thStyle, width: "70px" }}>CR</th>
@@ -169,10 +169,10 @@ export default function TripManualScoreHistoryImportPanel({
                 </td>
                 <td style={tdStyle}>
                   <input
-                    style={{ ...gridInputStyle, width: "74px" }}
+                    style={{ ...gridInputStyle, width: "100px" }}
                     value={row.scoreDate}
                     onChange={(event) => updateRow(row.rowKey, "scoreDate", event.target.value)}
-                    placeholder="MM/YY"
+                    placeholder="MM/YY or full date"
                   />
                 </td>
                 <td style={tdStyle}>

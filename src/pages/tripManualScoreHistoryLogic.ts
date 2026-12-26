@@ -1,3 +1,4 @@
+import { parseGhinScoreDate } from "./ghinScorePasteLogic";
 import type { ManualScoreHistoryEntry } from "../types/manualScoreHistory";
 import type { TripPlayer } from "../types/trip";
 
@@ -160,6 +161,20 @@ export function parseScoreMonthYear(value: string, rowNumber: number): string {
   let year = Number(monthYearMatch[2]);
   if (year < 100) year += 2000;
   return `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
+export function parseScoreHistoryDate(value: string, rowNumber: number): string {
+  try { return parseGhinScoreDate(value).iso; }
+  catch { throw new Error(`Row ${rowNumber}: Enter a valid score date (MM/YY, MM/YYYY or MM/DD/YYYY).`); }
+}
+
+export function formatScoreHistoryDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return value;
+  // The database has no date-precision column. Day 1 is the existing
+  // representation of month-only history.
+  return match[3] === "01" ? `${match[2]}/${match[1]}` : `${match[2]}/${match[3]}/${match[1]}`;
 }
 
 export function formatScoreMonthYear(value: string | null | undefined): string {

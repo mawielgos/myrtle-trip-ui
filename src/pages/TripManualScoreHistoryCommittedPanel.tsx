@@ -3,7 +3,7 @@ import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import type { ManualScoreHistoryEntry } from "../types/manualScoreHistory";
 import type { TripPlayer } from "../types/trip";
 import type { ScoreRowForm } from "./tripManualScoreHistoryLogic";
-import { formatNumber, formatScoreMonthYear } from "./tripManualScoreHistoryLogic";
+import { formatNumber, formatScoreHistoryDate } from "./tripManualScoreHistoryLogic";
 import {
   appTableStyle,
   buttonStyle,
@@ -195,7 +195,7 @@ export default function TripManualScoreHistoryCommittedPanel({
                             <td style={{ ...tdStyle, textAlign: "center" }}></td>
                             <td style={tdStyle}>{playerSelect(editRow.playerId, (value) => updateEditRow("playerId", value))}</td>
                             <td style={tdStyle}><input type="number" style={{ ...gridInputStyle, width: "52px" }} value={editRow.postingOrder} onChange={(event) => updateEditRow("postingOrder", event.target.value)} /></td>
-                            <td style={tdStyle}><input style={{ ...gridInputStyle, width: "76px" }} value={editRow.scoreDate} onChange={(event) => updateEditRow("scoreDate", event.target.value)} placeholder="MM/YY" /></td>
+                            <td style={tdStyle}><input style={{ ...gridInputStyle, width: "100px" }} value={editRow.scoreDate} onChange={(event) => updateEditRow("scoreDate", event.target.value)} placeholder="MM/YY or full date" /></td>
                             <td style={tdStyle}><input style={{ ...gridInputStyle, width: "150px" }} value={editRow.courseName} onChange={(event) => updateEditRow("courseName", event.target.value)} placeholder="Optional" /></td>
                             <td style={tdStyle}><input type="number" style={{ ...gridInputStyle, width: "62px" }} value={editRow.score} onChange={(event) => updateEditRow("score", event.target.value)} /></td>
                             <td style={tdStyle}><input type="number" step="0.1" style={{ ...gridInputStyle, width: "62px" }} value={editRow.courseRating} onChange={(event) => updateEditRow("courseRating", event.target.value)} /></td>
@@ -225,7 +225,7 @@ export default function TripManualScoreHistoryCommittedPanel({
                           </td>
                           <td style={tdStyle}>{entry.playerName}</td>
                           <td style={tdStyle}>{entry.postingOrder ?? "—"}</td>
-                          <td style={tdStyle}>{formatScoreMonthYear(entry.scoreDate)}</td>
+                          <td style={tdStyle}>{formatScoreHistoryDate(entry.scoreDate)}</td>
                           <td style={tdStyle}>{entry.courseName || "—"}</td>
                           <td style={tdStyle}>{entry.adjustedGrossScore ?? entry.grossScore}</td>
                           <td style={tdStyle}>{formatNumber(entry.courseRating, 1)}</td>

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import TripGhinScorePastePanel from "./TripGhinScorePastePanel";
 import { useParams } from "react-router-dom";
 import {
   buttonStyle,
@@ -17,6 +19,7 @@ import TripManualScoreHistoryCommittedPanel from "./TripManualScoreHistoryCommit
 export default function TripManualScoreHistoryPage() {
   const { tripId } = useParams();
   const numericTripId = Number(tripId);
+  const [pasteSaving, setPasteSaving] = useState(false);
 
   const data = useTripManualScoreHistoryPageData(numericTripId);
   const interactions = useTripManualScoreHistoryInteractions({
@@ -42,13 +45,14 @@ export default function TripManualScoreHistoryPage() {
     <div style={pageContainerMediumStyle}>
       <PageHeader
         title="Manual Score History"
-        subtitle={`${data.tripName} • Add or upload DB Score History rows for this event only`}
+        subtitle={`${data.tripName} • Paste, add or upload score history for this event only`}
         actions={
           <>
             <TripDetailButton tripId={numericTripId} />
             <button
               type="button"
               style={buttonStyle}
+              disabled={pasteSaving || commands.saving}
               onClick={() => {
                 commands.setMessage(null);
                 void data.loadPage();
@@ -63,10 +67,21 @@ export default function TripManualScoreHistoryPage() {
       {data.error && <div style={errorBoxStyle}>{data.error}</div>}
       {commands.message && <div style={successBoxStyle}>{commands.message}</div>}
 
+      <TripGhinScorePastePanel
+        key={numericTripId}
+        tripId={numericTripId}
+        players={interactions.activePlayers}
+        entries={data.entries}
+        disabled={data.loading || commands.saving}
+        saving={pasteSaving}
+        setSaving={setPasteSaving}
+        refreshEntries={data.refreshCommittedEntries}
+      />
+
       <TripManualScoreHistoryImportPanel
         rows={interactions.rows}
         activePlayers={interactions.activePlayers}
-        saving={commands.saving}
+        saving={commands.saving || pasteSaving}
         loading={data.loading}
         updateRow={interactions.updateRow}
         addRow={interactions.addRow}
@@ -82,7 +97,7 @@ export default function TripManualScoreHistoryPage() {
         candidates={commands.dbCandidates}
         selectedCandidateIds={interactions.selectedDbCandidateIds}
         loadingCandidates={commands.loadingDbCandidates}
-        saving={commands.saving}
+        saving={commands.saving || pasteSaving}
         toggleCandidate={interactions.toggleDbCandidateSelected}
         toggleAllCandidates={interactions.toggleSelectAllDbCandidates}
         onLoadCandidates={commands.handleLoadDbCandidates}
@@ -93,7 +108,7 @@ export default function TripManualScoreHistoryPage() {
         entries={data.entries}
         groupedEntries={interactions.groupedEntries}
         loading={data.loading}
-        saving={commands.saving}
+        saving={commands.saving || pasteSaving}
         activePlayers={interactions.activePlayers}
         editingEntryId={interactions.editingEntryId}
         editRow={interactions.editRow}

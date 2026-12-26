@@ -19,7 +19,7 @@ import {
   parseCsvRows,
   parseOptionalNumber,
   parseRequiredNumber,
-  parseScoreMonthYear,
+  parseScoreHistoryDate,
   roundOneDecimal,
 } from "./tripManualScoreHistoryLogic";
 import type { ScoreRowForm } from "./tripManualScoreHistoryLogic";
@@ -96,7 +96,7 @@ export function useTripManualScoreHistoryCommands({
     const differentialRaw = parseOptionalNumber(row.differential, "Diff", rowNumber);
     const differential = differentialRaw == null ? null : roundOneDecimal(differentialRaw);
     const holesPlayed = parseRequiredNumber(row.holesPlayed, "Holes", rowNumber);
-    const scoreDate = parseScoreMonthYear(row.scoreDate, rowNumber);
+    const scoreDate = parseScoreHistoryDate(row.scoreDate, rowNumber);
     const postingOrder = row.postingOrder.trim()
       ? parseRequiredNumber(row.postingOrder, "Seq", rowNumber)
       : postingOrderFallback;

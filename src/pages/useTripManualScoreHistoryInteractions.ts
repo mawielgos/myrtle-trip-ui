@@ -5,7 +5,7 @@ import {
   allocateScoreRowKey,
   createEmptyRows,
   createEmptyScoreRow,
-  formatScoreMonthYear,
+  formatScoreHistoryDate,
   getPlayerIdsForEntries,
 } from "./tripManualScoreHistoryLogic";
 import type { ScoreRowForm } from "./tripManualScoreHistoryLogic";
@@ -158,9 +158,9 @@ export function useTripManualScoreHistoryInteractions({
       playerId: String(entry.playerId),
       playerName: entry.playerName,
       scoreDate:
-        formatScoreMonthYear(entry.scoreDate) === "—"
+        formatScoreHistoryDate(entry.scoreDate) === "—"
           ? ""
-          : formatScoreMonthYear(entry.scoreDate),
+          : formatScoreHistoryDate(entry.scoreDate),
       courseName: entry.courseName ?? "",
       courseRating:
         entry.courseRating == null ? "" : Number(entry.courseRating).toFixed(1),

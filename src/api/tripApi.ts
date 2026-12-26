@@ -638,6 +638,19 @@ export async function createManualScoreHistoryEntries(
   return response.data;
 }
 
+export async function replaceGhinScoreHistory(
+  tripId: number,
+  playerId: number,
+  expectedEntryIds: number[],
+  entries: SaveManualScoreHistoryEntryRequest[],
+): Promise<ManualScoreHistoryEntry[]> {
+  const response = await api.put<ManualScoreHistoryEntry[]>(
+    `/trips/${tripId}/manual-score-history/ghin-paste/${playerId}`,
+    { expectedEntryIds, entries },
+  );
+  return response.data;
+}
+
 export async function updateManualScoreHistoryEntry(
   tripId: number,
   scoreHistoryEntryId: number,
