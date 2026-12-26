@@ -31,6 +31,7 @@ type PriorScore = {
 async function setup(request: APIRequestContext, options: {
   indexes?: (number | null)[]; method?: Method; roundCount?: number; alternateTee?: boolean; rejectMissingIndex?: boolean;
   playerHandicapMethod?: string; dbHistoryWindowSize?: number; dbHistoryCountingScores?: number;
+  genders?: ("M" | "F")[]; womenDefaultTee?: "shared" | "separate";
 } = {}) {
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const indexes = options.indexes ?? [10];
@@ -40,7 +41,7 @@ async function setup(request: APIRequestContext, options: {
     const name = `Playwright Hcp${token}${i + 1}`;
     const p = await (await ok(await request.post("/api/players", { data: {
       firstName: "Playwright", lastName: `Hcp${token}${i + 1}`, displayName: name,
-      active: true, gender: "M", handicapMethod: options.playerHandicapMethod ?? (options.method === "GHIN_PLUS_DB_SCORE_HISTORY" ? "GHIN" : undefined),
+      active: true, gender: options.genders?.[i] ?? "M", handicapMethod: options.playerHandicapMethod ?? (options.method === "GHIN_PLUS_DB_SCORE_HISTORY" ? "GHIN" : undefined),
     } }))).json();
     expect(p.playerId).toBeGreaterThan(0);
     players.push({ id: p.playerId, name });
@@ -51,21 +52,25 @@ async function setup(request: APIRequestContext, options: {
     postalCode: "", phoneNumber: "", websiteUrl: "", active: true,
   } }))).json();
   const courseId = course.courseId as number;
-  async function createTee(teeName: string, courseRating: number) {
+  async function createTee(teeName: string, courseRating: number, womenRated = false) {
     const tee = await (await ok(await request.post(`/api/admin/courses/${courseId}/tees`, { data: {
       teeName, effectiveDate: null, retiredDate: null, courseRating, slope: 113,
       parTotal: 72, yardageTotal: 6200, active: true,
+      ...(womenRated ? { womenCourseRating: 76, womenSlope: 113, womenParTotal: 73 } : {}),
     } }))).json();
     const teeId = tee.teeId as number;
     await ok(await request.put(`/api/admin/courses/tees/${teeId}/holes`, { data:
       Array.from({ length: 18 }, (_, i) => ({
         holeNumber: i + 1, par: 4, handicap: i + 1, yardage: i < 10 ? 345 : 344,
-        womenPar: null, womenHandicap: null,
+        womenPar: womenRated ? (i === 17 ? 5 : 4) : null,
+        womenHandicap: womenRated ? 18 - i : null,
       })),
     }));
     return teeId;
   }
-  const teeId = await createTee("E2E White", 72);
+  const teeId = await createTee("E2E White", 72, options.womenDefaultTee === "shared");
+  const womenTeeId = options.womenDefaultTee === "shared" ? teeId
+    : options.womenDefaultTee === "separate" ? await createTee("E2E Red", 70, true) : undefined;
   const alternateTeeId = options.alternateTee ? await createTee("E2E Blue", 74) : undefined;
   const playerIds = players.map(p => p.id);
   const frozenHandicapIndexesByPlayerId = Object.fromEntries(players.flatMap((p, i) =>
@@ -87,7 +92,7 @@ async function setup(request: APIRequestContext, options: {
   const tripPath = `/api/trips/${tripId}`;
   await ok(await request.put(`${tripPath}/planned-rounds`, { data: { rounds:
     Array.from({ length: roundCount }, (_, i) => ({
-      roundNumber: i + 1, roundDate: `2027-09-0${i + 2}`, courseId, defaultTeeId: teeId,
+      roundNumber: i + 1, roundDate: `2027-09-0${i + 2}`, courseId, defaultTeeId: teeId, womenDefaultTeeId: womenTeeId,
       format: "STROKE_PLAY", includeInFourDayStandings: false,
       events: [{ eventType: "INDIVIDUAL_LOW_NET", eventName: "Low Net", eventOrder: 1, handicapPercent: 100 }],
     })),
@@ -114,7 +119,7 @@ async function setup(request: APIRequestContext, options: {
       return rows.filter(row => row.sourceTripId === tripId);
     };
   }
-  return { request, tripId, tripPath, players, teeId, alternateTeeId, historyPath, readHistory, readiness, start, priorScores, createTee };
+  return { request, tripId, tripPath, players, teeId, womenTeeId, alternateTeeId, historyPath, readHistory, readiness, start, priorScores, createTee };
 }
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
@@ -743,3 +748,62 @@ test("GHIN paste imports both views and replaces only the chosen golfer before s
   expect(await firstRows()).toEqual(replaced);
   expect(await secondRows()).toEqual(peer);
 });
+
+for (const womenDefaultTee of ["shared", "separate"] as const) {
+  test(`mixed gender snapshots: ${womenDefaultTee} default tee freezes rating, hole par and stroke allocation`, async ({ request }) => {
+    const f = await setup(request, { indexes: [10, 10], genders: ["M", "F"], womenDefaultTee });
+    const [id] = await f.start();
+    const r = await assign(f, id);
+    const sameTee = womenDefaultTee === "shared";
+    expect(r.cards[0].roundTeeId === r.cards[1].roundTeeId).toBe(sameTee);
+    const options = async () => {
+      const data = await (await ok(await request.get(`${r.path}/team-assignment`))).json();
+      return data.teeOptions as Array<{ sourceCourseTeeId: number; roundTeeId: number; womenCourseRating: number;
+        womenSlope: number; womenParTotal: number; eligibleForWomen: boolean }>;
+    };
+    const originalOptions = await options();
+    expect(originalOptions.filter(t => t.sourceCourseTeeId === f.womenTeeId)).toHaveLength(1);
+    expect(originalOptions.find(t => t.sourceCourseTeeId === f.womenTeeId)).toMatchObject({
+      roundTeeId: r.cards[1].roundTeeId, womenCourseRating: 76, womenSlope: 113, womenParTotal: 73, eligibleForWomen: true,
+    });
+    const scores = [9, ...Array(16).fill(5), 9];
+    await r.save(scores, scores);
+    const man = await r.read(0);
+    const woman = await r.read(1);
+    expect(man).toMatchObject({ courseHandicap: 10, playingHandicap: 10, grossScore: 98, adjustedGrossScore: 93, netScore: 88 });
+    expect(woman).toMatchObject({ courseHandicap: 13, playingHandicap: 13, grossScore: 98, adjustedGrossScore: 94, netScore: 85 });
+    expect(man.holes[0]).toMatchObject({ par: 4, handicap: 1, netStrokes: 8, adjustedStrokes: 7 });
+    expect(man.holes[17]).toMatchObject({ par: 4, handicap: 18, netStrokes: 9, adjustedStrokes: 6 });
+    expect(woman.holes[0]).toMatchObject({ par: 4, handicap: 18, netStrokes: 9, adjustedStrokes: 6 });
+    expect(woman.holes[17]).toMatchObject({ par: 5, handicap: 1, netStrokes: 8, adjustedStrokes: 8 });
+    await r.finalize();
+    const prior = await f.priorScores();
+    const history = async () => (await prior()).find(row => row.playerId === f.players[1].id);
+    const original = await history();
+    expect(original).toMatchObject({ courseRating: 76, slope: 113, differential: 18 });
+
+    await ok(await request.put(`/api/admin/courses/tees/${f.womenTeeId}`, { data: {
+      teeName: sameTee ? "E2E White" : "E2E Red", effectiveDate: null, retiredDate: null,
+      courseRating: 71, slope: 120, parTotal: 72, womenCourseRating: 80, womenSlope: 130,
+      womenParTotal: 73, yardageTotal: 6200, active: true,
+    } }));
+    await ok(await request.put(`/api/admin/courses/tees/${f.womenTeeId}/holes`, { data:
+      Array.from({ length: 18 }, (_, i) => ({
+        holeNumber: i + 1, par: 4, handicap: 18 - i, yardage: i < 10 ? 345 : 344,
+        womenPar: i === 0 ? 5 : 4, womenHandicap: i + 1,
+      })),
+    }));
+    expect(await options()).toEqual(originalOptions);
+    expect(await r.read(1)).toEqual(woman);
+    await r.correct({ refreshHandicaps: true, playerCorrections: [{
+      playerId: f.players[1].id, holes: [9, ...Array(16).fill(5), 7],
+    }] });
+    expect(await r.read(0)).toEqual(man);
+    const corrected = await r.read(1);
+    expect(corrected).toMatchObject({ courseHandicap: 13, playingHandicap: 13, grossScore: 96, adjustedGrossScore: 93, netScore: 83 });
+    expect(corrected.holes[17]).toMatchObject({ par: 5, handicap: 1, netStrokes: 6, adjustedStrokes: 7 });
+    expect(await options()).toEqual(originalOptions);
+    expect(await history()).toMatchObject({ sourceScoreHistoryEntryId: original!.sourceScoreHistoryEntryId,
+      courseRating: 76, slope: 113, differential: 17 });
+  });
+}
