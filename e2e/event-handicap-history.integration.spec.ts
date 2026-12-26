@@ -114,7 +114,7 @@ async function setup(request: APIRequestContext, options: {
       return rows.filter(row => row.sourceTripId === tripId);
     };
   }
-  return { request, tripId, tripPath, players, teeId, alternateTeeId, historyPath, readHistory, readiness, start, priorScores };
+  return { request, tripId, tripPath, players, teeId, alternateTeeId, historyPath, readHistory, readiness, start, priorScores, createTee };
 }
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
@@ -325,6 +325,101 @@ test("earlier finalized score correction changes a later history-based handicap 
   expect(later).toMatchObject({ tripIndex: 5, courseHandicap: 5, playingHandicap: 5, grossScore: 90, netScore: 85 });
   expect(later.holes.map(h => h.strokes)).toEqual(filled(5));
   await showNetResult(page, f, second, 90, 85);
+});
+
+test("historical tee snapshots survive Course Master changes and repeated finalized corrections", async ({ page, request }) => {
+  const f = await setup(request, {
+    indexes: [null], method: "GHIN_PLUS_DB_SCORE_HISTORY", roundCount: 3, alternateTee: true,
+  });
+  await seedHistory(f);
+  const [firstId, secondId, thirdId] = await f.start();
+  const first = await assign(f, firstId);
+  await first.save([...Array(6).fill(5), ...Array(12).fill(4)]);
+  await first.finalize();
+  const second = await assign(f, secondId);
+  await second.save(filled(5));
+  await second.finalize();
+  const laterBefore = await second.read();
+  expect(laterBefore).toMatchObject({ tripIndex: 8, courseHandicap: 8, playingHandicap: 8, grossScore: 90, netScore: 82 });
+
+  type TeeSnapshot = {
+    roundTeeId: number; sourceCourseTeeId: number; teeName: string;
+    menCourseRating: number; menSlope: number; menParTotal: number;
+  };
+  const snapshots = async (id: number) => {
+    const result = await (await ok(await request.get(`/api/rounds/${id}/team-assignment`))).json() as {
+      teeOptions: TeeSnapshot[];
+    };
+    return result.teeOptions.map(t => ({
+      roundTeeId: t.roundTeeId, sourceCourseTeeId: t.sourceCourseTeeId, teeName: t.teeName,
+      menCourseRating: t.menCourseRating, menSlope: t.menSlope, menParTotal: t.menParTotal,
+    })).sort((a, b) => a.roundTeeId - b.roundTeeId);
+  };
+  const firstTees = await snapshots(firstId);
+  const secondTees = await snapshots(secondId);
+  const white = secondTees.find(t => t.sourceCourseTeeId === f.teeId)!;
+  const blue = secondTees.find(t => t.sourceCourseTeeId === f.alternateTeeId)!;
+  expect(white).toMatchObject({ teeName: "E2E White", menCourseRating: 72, menSlope: 113, menParTotal: 72 });
+  expect(blue).toMatchObject({ teeName: "E2E Blue", menCourseRating: 74, menSlope: 113, menParTotal: 72 });
+  const history = await f.priorScores();
+  const before = await history();
+  const laterHistory = () => history().then(rows => rows.find(row => row.sourceRoundNumber === 2));
+  const priorSecond = before.find(row => row.sourceRoundNumber === 2)!;
+  expect(priorSecond).toMatchObject({ courseRating: 72, slope: 113, differential: 18 });
+
+  // Completely independent Course Master changes made after both rounds were finalized.
+  for (const [id, name] of [[f.teeId, "Updated White"], [f.alternateTeeId!, "Updated Blue"]] as const) {
+    await ok(await request.put(`/api/admin/courses/tees/${id}`, { data: {
+      teeName: name, effectiveDate: null, retiredDate: null, courseRating: 76, slope: 130,
+      parTotal: 72, yardageTotal: 6200, active: true,
+    } }));
+    await ok(await request.put(`/api/admin/courses/tees/${id}/holes`, { data:
+      Array.from({ length: 18 }, (_, i) => ({
+        holeNumber: i + 1, par: i === 0 ? 5 : i === 1 ? 3 : 4, handicap: 18 - i,
+        yardage: i < 10 ? 345 : 344, womenPar: null, womenHandicap: null,
+      })),
+    }));
+  }
+  const newTee = await f.createTee("New Tee After Play", 73);
+  // Historical reads don't create tee snapshots from new master data; open planning still can.
+  expect(await snapshots(firstId)).toEqual(firstTees);
+  expect(await snapshots(secondId)).toEqual(secondTees);
+  expect((await snapshots(thirdId)).some(t => t.sourceCourseTeeId === newTee)).toBe(true);
+  expect(await second.read()).toEqual(laterBefore);
+  expect(await laterHistory()).toEqual(priorSecond);
+
+  // Explicit index refresh and score correction update both finalized rounds using their frozen tees.
+  await first.correct({ refreshHandicaps: true, playerCorrections: [{ playerId: f.players[0].id, holes: filled(4) }] });
+  expect(await first.read()).toMatchObject({ tripIndex: 11, courseHandicap: 11, playingHandicap: 11, grossScore: 72, netScore: 61 });
+  const later = await second.read();
+  expect(later).toMatchObject({ tripIndex: 5, courseHandicap: 5, playingHandicap: 5, grossScore: 90, netScore: 85 });
+  expect(later.holes.map(h => [h.strokes, h.par, h.handicap])).toEqual(
+    laterBefore.holes.map(h => [h.strokes, h.par, h.handicap]));
+  expect(later.holes.map(h => h.netStrokes)).toEqual([...Array(5).fill(4), ...Array(13).fill(5)]);
+  expect(await laterHistory()).toEqual(priorSecond);
+  expect(await snapshots(firstId)).toEqual(firstTees);
+  expect(await snapshots(secondId)).toEqual(secondTees);
+
+  // Selecting an alternate historical tee still works, but must use its original rating and slope.
+  await second.correct({ teeCorrections: [{ scorecardId: second.cards[0].scorecardId, roundTeeId: blue.roundTeeId }] });
+  const corrected = await second.read();
+  expect(corrected).toMatchObject({ roundTeeId: blue.roundTeeId, courseHandicap: 7, playingHandicap: 7, grossScore: 90, netScore: 83 });
+  expect(await laterHistory()).toMatchObject({
+    sourceScoreHistoryEntryId: priorSecond.sourceScoreHistoryEntryId,
+    courseRating: 74, slope: 113, differential: 16,
+  });
+  await second.correct({ refreshHandicaps: true });
+  expect(await second.read()).toEqual(corrected);
+  expect(await snapshots(secondId)).toEqual(secondTees);
+  expect(await laterHistory()).toMatchObject({ courseRating: 74, slope: 113, differential: 16 });
+
+  const rounds = await (await ok(await request.get(`${f.tripPath}/rounds`))).json() as {
+    roundId: number; finalized: boolean;
+  }[];
+  expect(rounds.find(r => r.roundId === firstId)?.finalized).toBe(true);
+  expect(rounds.find(r => r.roundId === secondId)?.finalized).toBe(true);
+  expect(rounds.find(r => r.roundId === thirdId)?.finalized).toBe(false);
+  await showNetResult(page, f, second, 90, 83);
 });
 
 test("finalization and correction refresh every later unscored handicap without changing started or finalized rounds", async ({ request }) => {

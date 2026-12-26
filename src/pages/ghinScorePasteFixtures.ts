@@ -50,3 +50,28 @@ export const lookupGhinPaste = ["Score","Date","C.R./Slope","PCC\u00a0\u00a0\u00
     "**" + score.replace("*", "\\*") + "**", date, rating, pcc === "-" ? "\\-" : pcc, diff,
   ])].join("\n\n");
 export const lookupGhinTabPaste = ["Score\tDate\tC.R./Slope\tPCC info\tDifferential","Revision Scores", ...peer.map(r => r.join("\t"))].join("\r\n");
+
+// A 20-score lookup with a nine-hole score and a 14-hole partial round.
+// The partial score's superscript is copied on a separate line by GHIN.
+export const partialRoundGhinPaste = [
+  "92H|11/2026|69.4/131|-|19.5",
+  "97H|10/2026|69.4/131|-|23.8",
+  "* 96H|10/2026|68.9/129|-|23.7",
+  "* 94H|10/2026|68.9/129|-|22.0",
+  "* 95H|10/2026|69.4/131|-|22.1",
+  "* 47Ni|09/2026|35.0/129|-|23.7",
+  "98H|09/2026|69.4/131|-|24.7",
+  "105C|09/2026|68.9/129|-|31.6",
+  "99A|09/2026|68.5/129|-|26.7",
+  "103H|09/2026|69.4/131|-|29.0",
+  "* 95A|08/2026|69.1/127|-|23.0",
+  "101H|08/2026|68.9/129|-|28.1",
+  "96H|08/2026|68.9/129|-1|24.6",
+  "101A|07/2026|69.5/130|-|27.4",
+  "* 92A|07/2026|70.7/135|-|17.8",
+  "102A|07/2026|67.4/125|-|31.3",
+  "* 95H|06/2026|68.9/129|-|22.9",
+  "97A|06/2026|68.2/127|-|25.6",
+  "99A|06/2026|70.2/127|-|25.6",
+  "79|(14)|Hi|06/2026|68.9/129|-|29.0",
+].join("\n").replace(/\|/g, "\n");

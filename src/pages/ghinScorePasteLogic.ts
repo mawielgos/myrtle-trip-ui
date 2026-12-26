@@ -34,7 +34,12 @@ export interface GhinPasteRow {
   postingOrder: number;
 }
 
-const SCORE = /^\*?\s*(\d{1,3})\s*([HACNPE]{1,6})(?:\s*(?:i|ⓘ|ℹ️?))?$/;
+const SCORE = /^\*?\s*(\d{1,3})\s*(?:\(\s*(\d{1,2})\s*\)\s*)?([HACNPE]{1,6})(?:\s*(?:i|ⓘ|ℹ️?))?$/;
+const SCORE_NUMBER = /^\*?\s*\d{1,3}$/;
+const SCORE_WITH_HOLES = /^\*?\s*\d{1,3}\s*\(\s*\d{1,2}\s*\)$/;
+const HOLES_SUFFIX = /^\(\s*\d{1,2}\s*\)(?:\s*[HACNPE]{1,6}(?:\s*(?:i|ⓘ|ℹ️?))?)?$/;
+const SCORE_TYPE_SUFFIX = /^[HACNPE]{1,6}(?:\s*(?:i|ⓘ|ℹ️?))?$/;
+const SCORE_INDICATOR = /^(?:i|ⓘ|ℹ️?)$/;
 const DATE = /^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\/(?:\d{2}|\d{4})|\d{4}-\d{2}-\d{2})$/;
 const RATING = /^(\d{1,3}(?:\.\d)?)\s*\/\s*(\d{1,3})$/;
 const DIFF = /^([+-]?\d{1,3}(?:\.\d)?)(?:\s*(?:!|ⓘ|ℹ️?))?$/;
@@ -47,6 +52,23 @@ function cleanCell(value: string): string {
   return value.replace(/\u00a0/g, " ").replace(/\u200b|\ufeff/g, "")
     .trim().replace(/^#{1,6}\s+/, "").replace(/^\*\*(.*?)\*\*$/, "$1")
     .replace(/\\([*-])/g, "$1").trim();
+}
+
+/** GHIN may copy the superscript holes-played count and score type as
+ * separate cells (e.g. "79", "(14)", "Hi"). Join only recognized score
+ * fragments so a date, differential or unrelated row cannot be consumed. */
+function scoreAt(cells: string[], start: number): { match: RegExpExecArray | null; next: number } {
+  let value = cells[start] ?? "";
+  let next = start + 1;
+  if (SCORE_NUMBER.test(value) && HOLES_SUFFIX.test(cells[next] ?? "")) {
+    value += " " + cells[next++];
+  }
+  if (SCORE_WITH_HOLES.test(value) && SCORE_TYPE_SUFFIX.test(cells[next] ?? "")) {
+    value += " " + cells[next++];
+  }
+  const match = SCORE.exec(value);
+  if (match && SCORE_INDICATOR.test(cells[next] ?? "")) next++;
+  return { match, next };
 }
 
 /** Accepts plain clipboard text split into cells by tabs and/or newlines, as well
@@ -70,8 +92,15 @@ export function parseGhinScorePaste(text: string): GhinPasteRow[] {
     const rowNumber = rows.length + 1;
     const invalid = (detail: string): never => { throw new Error(`Score ${rowNumber}: ${detail}`); };
     if (rowNumber > 20) invalid("Only the latest 20 revision scores may be imported.");
-    const score = SCORE.exec(cells[i++] ?? "");
-    if (!score || Number(score[1]) < 1) return invalid("Expected a GHIN score such as 91A or 40Ni.");
+    const parsedScore = scoreAt(cells, i);
+    const score = parsedScore.match;
+    i = parsedScore.next;
+    if (!score || Number(score[1]) < 1) return invalid("Expected a GHIN score such as 91A, 40Ni or 79(14)Hi.");
+    const scoreType = score[3];
+    const holesPlayed = score[2] == null ? (scoreType.includes("N") ? 9 : 18) : Number(score[2]);
+    if (holesPlayed < 9 || holesPlayed > 18 || (scoreType.includes("N") && holesPlayed !== 9)) {
+      return invalid("Holes played must be between 9 and 18; N scores must have nine holes.");
+    }
     let date: ReturnType<typeof parseGhinScoreDate>;
     try { date = parseGhinScoreDate(cells[i++] ?? ""); }
     catch (error) { return invalid(error instanceof Error ? error.message : "Invalid score date."); }
@@ -87,7 +116,7 @@ export function parseGhinScorePaste(text: string): GhinPasteRow[] {
     // Headerless clipboard selections can be identified from the next cell.
     // Do not swallow the start of a malformed row as a course name.
     const next = cells[i] ?? "";
-    const nextIsScore = SCORE.test(next) || /^\*?\s*\d/.test(next) && DATE.test(cells[i + 1] ?? "");
+    const nextIsScore = Boolean(scoreAt(cells, i).match) || /^\*?\s*\d/.test(next) && DATE.test(cells[i + 1] ?? "");
     const footer = /^score type\s*:/i.test(next);
     if (detailed == null) detailed = Boolean(next && !nextIsScore && !footer);
     let courseName = "";
@@ -98,9 +127,9 @@ export function parseGhinScorePaste(text: string): GhinPasteRow[] {
     }
     rows.push({
       scoreDate: date.iso, displayDate: date.display, courseName,
-      grossScore: Number(score[1]), scoreType: score[2],
+      grossScore: Number(score[1]), scoreType,
       courseRating: Number(rating[1]), slope: Number(rating[2]), pcc,
-      differential: Number(differential[1]), holesPlayed: score[2].includes("N") ? 9 : 18,
+      differential: Number(differential[1]), holesPlayed,
       postingOrder: rowNumber,
     });
   }

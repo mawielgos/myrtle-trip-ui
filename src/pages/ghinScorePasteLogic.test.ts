@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseGhinScorePaste, parseGhinScoreDate } from "./ghinScorePasteLogic";
-import { detailedGhinPaste, lookupGhinPaste, lookupGhinTabPaste } from "./ghinScorePasteFixtures";
+import { detailedGhinPaste, lookupGhinPaste, lookupGhinTabPaste, partialRoundGhinPaste } from "./ghinScorePasteFixtures";
 import { parseScoreHistoryDate, formatScoreHistoryDate } from "./tripManualScoreHistoryLogic";
 
 describe("GHIN clipboard import", () => {
@@ -83,6 +83,42 @@ describe("GHIN clipboard import", () => {
     expect(() => parseGhinScorePaste(first + "!\n" + second)).toThrow(/Score 1: A posted GHIN differential/);
     expect(() => parseGhinScorePaste(first + "8.1?\n" + second)).toThrow(/Score 1: A posted GHIN differential/);
     expect(() => parseGhinScorePaste("Score\nDate\nDifferential\n" + first + "8.1\nunknown\n" + second)).toThrow(/Score 2/);
+  });
+
+  it("imports the real 20-score lookup including the split 14-hole score", () => {
+    const rows = parseGhinScorePaste(partialRoundGhinPaste);
+    expect(rows).toHaveLength(20);
+    expect(rows[5]).toMatchObject({ grossScore: 47, scoreType: "N", holesPlayed: 9, differential: 23.7 });
+    expect(rows[19]).toMatchObject({
+      postingOrder: 20, grossScore: 79, scoreType: "H", scoreDate: "2026-06-01",
+      courseRating: 68.9, slope: 129, pcc: "-", differential: 29.0, holesPlayed: 14,
+    });
+    expect(rows.map(r => r.differential).sort((a,b) => a-b).slice(0,8)
+      .reduce((sum, n) => sum+n, 0) / 8).toBeCloseTo(21.8375);
+  });
+
+  it("accepts combined, split, tab-separated and Markdown partial scores", () => {
+    for (const score of ["79(14)Hi", "79 (14) Hⓘ", "79\n(14)Hi", "79(14)\tHi",
+      "79\n(14)\nH\ni", "**\\* 79(14)Hi**"]) {
+      expect(parseGhinScorePaste(score + "\n06/2026\n68.9/129\n-\n29.0")[0])
+        .toMatchObject({ grossScore: 79, holesPlayed: 14, scoreType: "H", differential: 29.0 });
+    }
+  });
+
+  it("recognizes a split partial score following a headerless row and retains detailed course names", () => {
+    const first = "91A\n06/2026\n69.4/131\n-\n18.6";
+    const second = "79\n(14)\nHi\n06/2026\n68.9/129\n-\n29.0";
+    expect(parseGhinScorePaste(first + "\n" + second)).toHaveLength(2);
+    const detail = parseGhinScorePaste(first + "\nCourse One\n" + second.replace("06/2026", "06/15/2026") + "\nCourse Two");
+    expect(detail[1]).toMatchObject({ courseName: "Course Two", scoreDate: "2026-06-15", holesPlayed: 14, differential: 29 });
+  });
+
+  it("rejects invalid partial-hole counts, contradictory N scores and missing differentials", () => {
+    for (const score of ["79(8)H", "79(19)H", "79(14)N", "79(0)H", "79(14)", "79(14)X"]) {
+      expect(() => parseGhinScorePaste(score + "\n06/2026\n68.9/129\n-\n29.0")).toThrow(/Score 1/);
+    }
+    expect(() => parseGhinScorePaste("79\n(14)\nHi\n06/2026\n68.9/129\n-"))
+      .toThrow(/posted GHIN differential/);
   });
 
   it("rejects malformed or truncated rows instead of importing a partial snapshot", () => {
