@@ -160,6 +160,7 @@ function Leaderboard({ standing }: { standing: PublishedStanding }) {
       <p className="gem-participant-status-line">{standing.finalLeaderboard ? "Final leaderboard" :
         `Through ${standing.completedRounds} of ${standing.requiredRounds} rounds`}</p>
       {!standing.finalLeaderboard && <p>Winnings will be shown when the tournament is complete.</p>}
+      <p className="gem-participant-status-line">Positions are based on total strokes. To Par uses each golfer’s saved tee par.</p>
       {rounds.length > 0 && <button type="button" className="gem-participant-round-toggle"
         aria-expanded={showRoundScores} aria-controls={tableId}
         onClick={() => setShowRoundScores(value => !value)}>

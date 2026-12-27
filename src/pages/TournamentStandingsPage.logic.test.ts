@@ -164,4 +164,22 @@ describe("Tournament standings logic", () => {
     expect(csv).toContain('"Wielgos, Mike"');
     expect(csv).toContain("Round 1 - Oct 10, 2026 - Pine Lakes Net");
   });
+
+  it("describes varying and unavailable leaderboard pars and exports gross labels with server-ranked ties", () => {
+    expect(logic.formatLeaderboardPar(standings())).toBe("144");
+    expect(logic.formatLeaderboardPar(standings({ leaderboardParTotal: null }))).toBe("—");
+    const mixed = standings({ leaderboardParTotal: null, leaderboardParVaries: true,
+      competitionType: "LOW_GROSS", leaderboardFinal: true });
+    expect(logic.formatLeaderboardPar(mixed)).toBe("Varies by golfer");
+    const players = [row({ playerName: "Golfer A", totalScore: 70, totalToPar: -2, position: 1 }),
+      row({ playerId: 2, playerName: "Golfer B", totalScore: 70, totalToPar: -3, position: 1 })];
+    const csv = logic.buildTournamentStandingsCsv(mixed, players, "Gross Cup", 0);
+    expect(csv).toContain("Leaderboard Par,Varies by golfer");
+    expect(csv).toContain("Pine Lakes Gross");
+    expect(csv).not.toContain("Pine Lakes Net");
+    expect(csv).toContain("T1,Golfer A");
+    expect(csv).toContain("T1,Golfer B");
+    expect(csv).toContain("70,-2");
+    expect(csv).toContain("70,-3");
+  });
 });

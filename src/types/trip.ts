@@ -229,7 +229,8 @@ export interface TournamentStandings {
   completedRounds: number;
   requiredRounds: number;
   leaderboardFinal: boolean;
-  leaderboardParTotal: number;
+  leaderboardParTotal: number | null;
+  leaderboardParVaries?: boolean;
   roundLabels: string[];
   rows: TournamentStandingRow[];
 }

@@ -9,6 +9,11 @@ import type {
 } from "../types/trip";
 import { formatCurrencyCents, formatMoneyAmount } from "../utils/moneyFormat";
 
+export function formatLeaderboardPar(standings: TournamentStandings): string {
+  if (standings.leaderboardParVaries) return "Varies by golfer";
+  return standings.leaderboardParTotal == null ? "—" : String(standings.leaderboardParTotal);
+}
+
 export function formatToPar(value: number | null | undefined): string {
   if (value == null) {
     return "—";
@@ -188,7 +193,7 @@ export function buildTournamentStandingsCsv(
 
   for (const label of standings.roundLabels) {
     const displayLabel = getDisplayRoundLabel(label);
-    header.push(displayLabel + " Net");
+    header.push(displayLabel + (standings.competitionType === "LOW_GROSS" ? " Gross" : " Net"));
     header.push(displayLabel + " To Par");
   }
 
@@ -201,6 +206,8 @@ export function buildTournamentStandingsCsv(
   lines.push(["Final Leaderboard"]);
   lines.push(["Event", standings.tripName]);
   lines.push(["Status", renderStatusText(standings)]);
+  lines.push(["Leaderboard Par", formatLeaderboardPar(standings)]);
+  lines.push(["Positions and ties are based on total strokes. To Par uses each golfer’s saved tee par."]);
   if (configuredPurse > 0) {
     lines.push(["Total Purse", formatMoneyAmount(configuredPurse)]);
   }

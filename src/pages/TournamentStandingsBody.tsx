@@ -16,6 +16,7 @@ import {
   buildNetScoreStyle,
   buildToParStyle,
   formatMoney,
+  formatLeaderboardPar,
   formatPosition,
   formatToPar,
   getRoundForLabel,
@@ -294,7 +295,7 @@ return (
             {standings.requiredRounds}
           </span>
           <span>
-            <strong>Leaderboard Par:</strong> {standings.leaderboardParTotal}
+            <strong>Leaderboard Par:</strong> {formatLeaderboardPar(standings)}
           </span>
         </div>
       }
@@ -379,7 +380,7 @@ return (
             </span>
             <span className="gem-tournament-printed-meta">
               <strong>Leaderboard Par:</strong>{" "}
-              {standings.leaderboardParTotal}
+              {formatLeaderboardPar(standings)}
             </span>
             {configuredPurse > 0 ? (
               <span className="gem-tournament-printed-meta">
@@ -407,6 +408,9 @@ return (
           </div>
         </div>
 
+        <div style={{ fontSize: "13px", color: "#555", marginTop: "8px" }}>
+          Positions and ties are based on total strokes. To Par uses each golfer’s saved tee par.
+        </div>
         <div
           style={payoutSummaryStyle}
           className="tournament-standings-screen-payout-summary"
