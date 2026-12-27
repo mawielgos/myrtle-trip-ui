@@ -33,7 +33,7 @@ async function ok(response: APIResponse) {
   return response;
 }
 
-async function createTeamRound(request: APIRequestContext, format: TeamFormat, shortTeam = false, assignTeams = true, entryFee = 0) {
+async function createTeamRound(request: APIRequestContext, format: TeamFormat, shortTeam = false, assignTeams = true, entryFee = 0, individualGross = false) {
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const playerIds: number[] = [];
   const playerCount = format.teamSize * 2 - (shortTeam ? 1 : 0);
@@ -87,7 +87,10 @@ async function createTeamRound(request: APIRequestContext, format: TeamFormat, s
       roundNumber: 1, roundDate: "2027-09-02", courseId, defaultTeeId: teeId,
       format: format.format, includeInFourDayStandings: false,
       scrambleTeamSize: format.eventType === "TEAM_SCRAMBLE" ? format.teamSize : null,
-      events: [{ eventType: format.eventType, eventName: format.name, eventOrder: 1, teamSize: format.teamSize, handicapPercent: 100 }],
+      events: [
+        { eventType: format.eventType, eventName: format.name, eventOrder: 1, teamSize: format.teamSize, handicapPercent: 100 },
+        ...(individualGross ? [{ eventType: "INDIVIDUAL_LOW_GROSS", eventName: "Low Gross", eventOrder: 2, teamSize: null, handicapPercent: 100 }] : []),
+      ],
     }] },
   }));
   await ok(await request.post(`/api/trips/${tripId}/initialize`));
@@ -792,6 +795,106 @@ test("Middle Man: withdrawal after eleven holes uses team-only net par", async (
   await expectPlayerScores(f, partial);
   const card = await (await ok(await request.get(`/api/scorecards/${wd.scorecardId}`))).json();
   expect(card).toMatchObject({ participationStatus: "WITHDRAWN", withdrawalHoleNumber: 11, grossScore: 55 });
+});
+
+test("Middle Man short team: no-show, ghost validation, team-only scoring and finalization", async ({ page, request }) => {
+  const f = await createTeamRound(request, strokeCases[3], false, true, 100, true);
+  const exceptionPath = `${f.roundPath}/team-exceptions`;
+  const donor = f.cards[0];
+  const absent = f.cards[7];
+  const ghostRequest = () => ({ roundTeamId: f.teams[1].roundTeamId,
+    exceptionType: "GHOST_PLAYER", ghostPlayerId: donor.playerId, active: true });
+  const readExceptions = async () => (await (await ok(await request.get(exceptionPath))).json()).exceptions;
+
+  // A ghost cannot be a fifth golfer on a full team.
+  const full = await request.post(exceptionPath, { data: ghostRequest() });
+  expect(full.status(), await full.text()).toBe(400);
+  expect(await readExceptions()).toEqual([]);
+
+  // Record a real pre-round no-show and save the remaining competition teams.
+  await ok(await request.patch(`${f.roundPath}/team-assignment/scorecards/${absent.scorecardId}/participation`, {
+    data: { participationStatus: "NO_SHOW" },
+  }));
+  const assignment = { teams: [f.cards.slice(0, 4), f.cards.slice(4, 7)].map((members, i) => ({
+    teamNumber: i + 1, teamName: teamNames[i],
+    players: members.map((card, j) => ({ playerId: card.playerId, scorecardId: card.scorecardId,
+      playerOrder: j + 1, roundTeeId: card.roundTeeId })),
+  })) };
+  await ok(await request.put(`${f.roundPath}/teams`, { data: assignment }));
+  f.teams = await f.readTeams();
+  expect(f.teams.map(team => team.players.length)).toEqual([4, 3]);
+  expect(await f.readiness()).toMatchObject({ groupsReady: true, teamsReady: false, readyForScoring: false });
+
+  for (const invalid of [
+    { ...ghostRequest(), ghostPlayerId: f.cards[4].playerId },
+    { ...ghostRequest(), ghostPlayerId: absent.playerId },
+    { ...ghostRequest(), exceptionType: "EXTRA_SHOT_ROTATION" },
+  ]) {
+    const rejected = await request.post(exceptionPath, { data: invalid });
+    expect(rejected.status(), await rejected.text()).toBe(400);
+  }
+  expect(await readExceptions()).toEqual([]);
+  const saved = await (await ok(await request.post(exceptionPath, { data: ghostRequest() }))).json();
+  expect(saved).toMatchObject({ ...ghostRequest(), ghostSourceTeamId: f.teams[0].roundTeamId });
+  expect(await f.readiness()).toMatchObject({ teamsReady: true, readyForScoring: true });
+
+  // Resaving the same teams recreates IDs but preserves the valid exception.
+  await ok(await request.put(`${f.roundPath}/teams`, { data: assignment }));
+  f.teams = await f.readTeams();
+  const preserved = await readExceptions();
+  expect(preserved).toHaveLength(1);
+  expect(preserved[0]).toMatchObject({ ...ghostRequest(), ghostSourceTeamId: f.teams[0].roundTeamId });
+  expect(await f.readiness()).toMatchObject({ teamsReady: true, readyForScoring: true });
+
+  // A previously selected ghost marked unavailable cannot satisfy readiness.
+  const participationPath = `/api/scorecards/${donor.scorecardId}/participation`;
+  await ok(await request.patch(participationPath, { data: { participationStatus: "NO_SHOW" } }));
+  const invalidGhost = await f.readiness();
+  expect(invalidGhost).toMatchObject({ teamsReady: false, readyForScoring: false });
+  expect(invalidGhost.blockingIssues.join(" ")).toContain("saved short-team exception is no longer valid");
+  await ok(await request.patch(participationPath, { data: { participationStatus: "ACTIVE" } }));
+  expect(await f.readiness()).toMatchObject({ teamsReady: true, readyForScoring: true });
+
+  await configureTeamPrizes(f, [75, 50]);
+  // Team A middle values 7+8; Team B middle values 4 (borrowed)+5.
+  const scores = [4, 7, 8, 9, 3, 5, 6].map(score => filled(score));
+  const allScores: (number | null)[][] = [...scores, Array(18).fill(null)];
+  await saveIndividualScores(f, allScores);
+  await expectPlayerScores({ ...f, cards: f.cards.slice(0, 7) }, scores);
+
+  // The API must not permit finalization of all completed actual cards
+  // when the required ghost exception is removed.
+  await ok(await request.delete(`${exceptionPath}/${preserved[0].id}`));
+  const cannotFinalize = await request.post(`${f.roundPath}/finalize`);
+  expect(cannotFinalize.status(), await cannotFinalize.text()).toBe(409);
+  expect(await f.readiness()).toMatchObject({ finalized: false, scoreEntryComplete: true, readyForFinalization: false });
+  expect((await readTeamWinnings(f)).winnings).toEqual([]);
+  const restored = await (await ok(await request.post(exceptionPath, { data: ghostRequest() }))).json();
+
+  await finalize(f);
+  await expectTeamResults(page, f, [
+    { total: 270, placement: 2, holes: filled(15), points: 0 },
+    { total: 162, placement: 1, holes: filled(9), points: 18 },
+  ]);
+  const results = await (await ok(await request.get(`/api/round-events/round/${f.roundId}/results`))).json() as RoundEventsResultResponse;
+  const net = results.events.find(event => event.eventType === "TEAM_MIDDLE_MAN")!;
+  const short = net.teamResults.find(team => team.teamId === f.teams[1].roundTeamId)!;
+  for (const hole of short.holeResults) {
+    expect(hole.countedPlayerIds).toContain(donor.playerId);
+  }
+  const ranked = results.events.find(event => event.eventType === "INDIVIDUAL_LOW_GROSS")!
+    .individualResults.filter(player => player.rank != null);
+  expect(ranked.map(player => player.playerId).sort((a, b) => a - b))
+    .toEqual(f.cards.slice(0, 7).map(card => card.playerId).sort((a, b) => a - b));
+  expect(ranked.find(result => result.playerId === donor.playerId)).toMatchObject({ rank: 2, grossTotal: 72 });
+  await expectTeamPrizes(f, [2, 1], [filled(5000, 4), filled(7500, 3)]);
+  await expect(page.locator(".score-grid-table").getByText("Ghost Player", { exact: true })).toHaveCount(1);
+  const noShow = await (await ok(await request.get(`/api/scorecards/${absent.scorecardId}`))).json() as ScorecardDetail;
+  expect(noShow).toMatchObject({ participationStatus: "NO_SHOW" });
+  expect(noShow.grossScore).toBeNull();
+  expect((await f.readTeams()).map(team => team.players.length)).toEqual([4, 3]);
+  const locked = await request.delete(`${exceptionPath}/${restored.id}`);
+  expect(locked.status(), await locked.text()).toBe(409);
 });
 
 test("4-Man Scramble short team: require and persist the extra-shot rotation exception", async ({ page, request }) => {
