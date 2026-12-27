@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   createCourseTee,
@@ -27,6 +27,18 @@ interface UseCourseTeeEditCommandsArgs {
   onReadyForAnother?: () => void;
 }
 
+function teeSaveErrorMessage(error: unknown): string {
+  const response = (error as { response?: { data?: unknown } } | null)?.response?.data;
+  if (typeof response === "string" && response.trim()) return response;
+  if (response && typeof response === "object") {
+    const fields = response as { error?: unknown; message?: unknown };
+    for (const value of [fields.error, fields.message]) {
+      if (typeof value === "string" && value.trim()) return value;
+    }
+  }
+  return error instanceof Error && error.message.trim() ? error.message : "Unable to save tee.";
+}
+
 export function useCourseTeeEditCommands({
   courseId,
   teeId,
@@ -38,12 +50,17 @@ export function useCourseTeeEditCommands({
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
+  // Only reuse an ID returned by our own successful create, never an unrelated
+  // existing tee found by name. Scope it to the currently hydrated new form.
+  const createdTee = useRef<{ courseId: number; hydrationRevision: number; teeId: number } | null>(null);
+
   async function resetForAnotherNewTee(): Promise<void> {
     const hydrated = await data.hydrateNewTeeDefaults();
     if (!hydrated) {
       return;
     }
 
+    createdTee.current = null;
     setSaveMessage("Tee saved. Ready to add another tee.");
     onReadyForAnother?.();
   }
@@ -82,6 +99,13 @@ export function useCourseTeeEditCommands({
     data.setError(null);
     setSaveMessage(null);
 
+    const pendingTeeId = isNew &&
+      createdTee.current?.courseId === courseId &&
+      createdTee.current?.hydrationRevision === data.hydrationRevision
+      ? createdTee.current.teeId : null;
+    let detailsSaved = false;
+    let holesCompleted = false;
+
     try {
       const preparedHoles = holesForSave(data.holes, data.hasMenData, data.hasWomenData);
       const teePayload = buildTeePayload(
@@ -91,21 +115,29 @@ export function useCourseTeeEditCommands({
         data.hasMenData,
         data.hasWomenData
       );
-      const saved = isNew
+      // Validate the entire hole payload before creating or changing a tee.
+      const comboPayload = data.teeBuildMode === "COMBO"
+        ? buildComboHolePayload(data.comboHoleSourceIds) : null;
+      const regularPayload = data.teeBuildMode === "REGULAR"
+        ? buildHolePayload(preparedHoles, data.hasMenData, data.hasWomenData) : null;
+
+      const saved = isNew && pendingTeeId == null
         ? await createCourseTee(courseId, teePayload)
-        : await updateCourseTee(teeId as number, teePayload);
+        : await updateCourseTee((pendingTeeId ?? teeId) as number, teePayload);
+      detailsSaved = true;
+      if (isNew) {
+        createdTee.current = { courseId, hydrationRevision: data.hydrationRevision, teeId: saved.teeId };
+      }
 
       let savedHoles: CourseHole[];
 
-      if (data.teeBuildMode === "COMBO") {
-        await saveCourseTeeComboHoles(saved.teeId, buildComboHolePayload(data.comboHoleSourceIds));
+      if (comboPayload !== null) {
+        await saveCourseTeeComboHoles(saved.teeId, comboPayload);
         savedHoles = await getCourseTeeHoles(saved.teeId);
       } else {
-        savedHoles = await saveCourseTeeHoles(
-          saved.teeId,
-          buildHolePayload(preparedHoles, data.hasMenData, data.hasWomenData)
-        );
+        savedHoles = await saveCourseTeeHoles(saved.teeId, regularPayload!);
       }
+      holesCompleted = true;
 
       const savedHoleForms = holesFromResponse(savedHoles);
       const savedForm: TeeForm = {
@@ -139,7 +171,11 @@ export function useCourseTeeEditCommands({
       }
 
       if (afterSave === "addAnother") {
-        await resetForAnotherNewTee();
+        try {
+          await resetForAnotherNewTee();
+        } catch (resetError) {
+          data.setError(`Tee saved, but unable to prepare another tee: ${teeSaveErrorMessage(resetError)}. Return to Course Detail to add another tee.`);
+        }
         return;
       }
 
@@ -148,7 +184,10 @@ export function useCourseTeeEditCommands({
       }
     } catch (saveError) {
       console.error(saveError);
-      data.setError(saveError instanceof Error ? saveError.message : "Unable to save tee.");
+      const message = teeSaveErrorMessage(saveError);
+      data.setError(detailsSaved && !holesCompleted
+        ? `Tee details were saved, but saving or reloading hole data did not finish: ${message} Correct the error and save again to finish this tee.`
+        : message);
     } finally {
       setSaving(false);
     }
