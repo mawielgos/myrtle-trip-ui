@@ -344,7 +344,7 @@ function renderTeePlannerCell(
         ) : null}
         {options.map((option) => (
           <option key={option.roundTeeId} value={option.roundTeeId}>
-            {option.displayName ?? option.teeName ?? `Tee ${option.roundTeeId}`}
+            {option.displayName ?? option.teeName ?? "Unnamed tee"}
           </option>
         ))}
       </select>

@@ -76,6 +76,8 @@ describe("Course administration edit page characterization (before extraction)",
     expect(screen.getByRole("heading", { name: "Edit Course" })).toBeInTheDocument();
     expect(input("Course Name").value).toBe("Oak Ridge");
     expect(input("City").value).toBe("Chicago");
+    expect(screen.queryByText("Course #", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue("8")).not.toBeInTheDocument();
   });
   it("shows course summary and the number of active tees", async () => {
     mocks.getCourseTees.mockResolvedValue([tee(), tee({ teeId: 22, teeName: "Red", active: false })]);
@@ -104,7 +106,7 @@ describe("Course administration edit page characterization (before extraction)",
     fireEvent.change(input("Course Name"), { target: { value: "  New Name  " } });
     fireEvent.change(input("Location"), { target: { value: "  East  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save Course" }));
-    await waitFor(() => expect(mocks.updateAdminCourse).toHaveBeenCalledWith(11, expect.objectContaining({ courseName: "New Name", location: "East" })));
+    await waitFor(() => expect(mocks.updateAdminCourse).toHaveBeenCalledWith(11, expect.objectContaining({ courseName: "New Name", location: "East", legacyCourseNumber: 8 })));
     expect(await screen.findByText("Course changes saved successfully.")).toBeInTheDocument();
   });
   it("rejects saving a blank course name", async () => {
@@ -121,7 +123,7 @@ describe("Course administration edit page characterization (before extraction)",
     expect(mocks.getAdminCourse).not.toHaveBeenCalled();
     fireEvent.change(input("Course Name"), { target: { value: "  New Course  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save Course" }));
-    await waitFor(() => expect(mocks.createAdminCourse).toHaveBeenCalledWith(expect.objectContaining({ courseName: "New Course" })));
+    await waitFor(() => expect(mocks.createAdminCourse).toHaveBeenCalledWith(expect.objectContaining({ courseName: "New Course", legacyCourseNumber: null })));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith("/admin/courses/11"));
   });
   it("toggles tee active status and reloads course data", async () => {

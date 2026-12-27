@@ -51,7 +51,7 @@ const players = () => [
   player({ playerId: 22, displayName: "Bob Jones", firstName: "Bob", lastName: "Jones", active: false,
     ghinNumber: "45678", email: "bob@example.com", cell: "312-555-0002", gender: "M" }),
 ];
-const searchInput = () => screen.getByPlaceholderText("Search players by name, gender, email, GHIN, cell, method, or ID") as HTMLInputElement;
+const searchInput = () => screen.getByPlaceholderText("Search players by name, gender, email, GHIN, cell, or method") as HTMLInputElement;
 const activeOnly = () => screen.getByRole("checkbox", { name: "Only Active Players" }) as HTMLInputElement;
 
 beforeEach(() => {
@@ -76,6 +76,8 @@ describe("Player administration page characterization (before controller extract
     expect(activeOnly()).toBeChecked();
     expect(screen.queryByText("Bob Jones")).not.toBeInTheDocument();
     expect(screen.getByText("12345")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "ID", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "11", exact: true })).not.toBeInTheDocument();
     expect(screen.getByText("Female")).toBeInTheDocument();
   });
 
@@ -103,11 +105,13 @@ describe("Player administration page characterization (before controller extract
 
   it("searches across player identity and contact fields case-insensitively", async () => {
     await loaded();
-    for (const query of ["  ALICE  ", "smith", "alice@example", "12345", "555-0001", "female", "GHIN", "11"]) {
+    for (const query of ["  ALICE  ", "smith", "alice@example", "12345", "555-0001", "female", "GHIN"]) {
       fireEvent.change(searchInput(), { target: { value: query } });
       expect(screen.getByText("Alice Smith")).toBeInTheDocument();
       expect(screen.getByText("1 showing • 2 total • 1 active")).toBeInTheDocument();
     }
+    fireEvent.change(searchInput(), { target: { value: "11" } });
+    expect(screen.getByText("No players match the current search.")).toBeInTheDocument();
     fireEvent.change(searchInput(), { target: { value: "bob" } });
     expect(screen.getByText("No players match the current search.")).toBeInTheDocument();
     fireEvent.click(activeOnly());

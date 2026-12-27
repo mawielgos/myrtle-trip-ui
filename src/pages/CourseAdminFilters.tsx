@@ -19,7 +19,7 @@ export default function CourseAdminFilters({
             style={inputStyle}
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Search courses by name, location, course number, or ID"
+            placeholder="Search courses by name or location"
           />
 
           <label

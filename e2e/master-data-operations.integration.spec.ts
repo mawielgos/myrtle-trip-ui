@@ -34,7 +34,7 @@ test("player master updates persist; inactive golfer can be found and reactivate
   expect(await (await ok(await request.get(path))).json()).toMatchObject({ active: false, displayName: revisedName });
 
   await page.goto("/admin/players");
-  const search = page.getByPlaceholder("Search players by name, gender, email, GHIN, cell, method, or ID");
+  const search = page.getByPlaceholder("Search players by name, gender, email, GHIN, cell, or method");
   await search.fill(token);
   await expect(page.getByText("No players match the current search.", { exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: "Only Active Players" }).uncheck();
@@ -49,6 +49,12 @@ test("player master updates persist; inactive golfer can be found and reactivate
   await expect(page.getByRole("checkbox", { name: "Only Active Players" })).toBeChecked();
   await expect(page.getByText(revisedName, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Deactivate", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "ID", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit Player" });
+  await expect(editor.getByRole("heading", { name: "Summary" })).toBeVisible();
+  await expect(editor.getByText(/Player ID:/)).toHaveCount(0);
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
 });
 
 test("course master hole updates are atomic and active course and tee catalog filters persist", async ({ page, request }) => {
@@ -111,7 +117,7 @@ test("course master hole updates are atomic and active course and tee catalog fi
     courseName: revisedName, location: "Revised E2E Location", active: false,
   });
   await page.goto("/admin/courses");
-  const search = page.getByPlaceholder("Search courses by name, location, course number, or ID");
+  const search = page.getByPlaceholder("Search courses by name or location");
   await search.fill(token);
   await expect(page.getByText("No courses match the current search.", { exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: "Only Active Courses" }).uncheck();
@@ -126,6 +132,11 @@ test("course master hole updates are atomic and active course and tee catalog fi
   });
   await expect(courseRow).toHaveCount(1);
   await expect(courseRow.getByRole("cell", { name: "Revised E2E Location", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "ID", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Course #", exact: true })).toHaveCount(0);
+  await courseRow.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Course Info" })).toBeVisible();
+  await expect(page.getByText("Course #", { exact: true })).toHaveCount(0);
 });
 
 test.describe("Responsive master data", () => {
@@ -142,7 +153,7 @@ test.describe("Responsive master data", () => {
     }
 
     await page.goto("/admin/players");
-    await page.getByPlaceholder("Search players by name, gender, email, GHIN, cell, method, or ID").fill(token);
+    await page.getByPlaceholder("Search players by name, gender, email, GHIN, cell, or method").fill(token);
     const table = page.locator(".gem-master-table");
     const cards = table.locator("tbody tr");
     await expect(cards).toHaveCount(2);

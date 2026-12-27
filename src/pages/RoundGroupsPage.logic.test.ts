@@ -39,6 +39,11 @@ const player = (
   }) as RoundPlayerStatusResponse;
 
 describe("Round groups characterization", () => {
+  it("shows tee names rather than internal identifiers", () => {
+    expect(logic.getTeeLabel([tee(801, "White")], 801)).toBe("White");
+    expect(logic.getTeeLabel([tee(801, "White")], 802)).toBe("Unknown tee");
+    expect(logic.getTeeLabel([], null)).toBe("No tee selected");
+  });
   it("normalizes female aliases and defaults unknown gender values to male", () => {
     expect(logic.normalizeGender("female")).toBe("F");
     expect(logic.normalizeGender("W")).toBe("F");

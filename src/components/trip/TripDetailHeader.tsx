@@ -97,9 +97,6 @@ export default function TripDetailHeader({
             <div>
               Planned Rounds: <strong>{plannedRoundCount}</strong>
             </div>
-            <div>
-              Event ID: <strong>{trip.tripId}</strong>
-            </div>
           </div>
         </div>
 

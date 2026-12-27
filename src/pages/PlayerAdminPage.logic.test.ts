@@ -100,14 +100,15 @@ describe("Player administration characterization", () => {
     expect(players.map(x => x.playerId)).toEqual([1, 2, 3]);
   });
 
-  it("matches case-insensitively against name, contact, GHIN, gender and id", () => {
-    const players = [player(12, {
+  it("matches case-insensitively against name, contact, GHIN and gender, not internal ID", () => {
+    const players = [player(871234, {
       displayName: "J. Smith", firstName: "Jane", lastName: "Smith", email: "Jane@Example.com",
       ghinNumber: "999123", cell: "312-555-0100", gender: "F", handicapMethod: "GHIN",
     }), player(27, { displayName: "Bob Jones", gender: "M" })];
-    for (const query of ["j. smith", "JANE", "smith", "@example", "999123", "555-0100", "female", "GHIN", "12"]) {
-      expect(filterVisiblePlayers(players, false, ` ${query} `).map(x => x.playerId)).toEqual([12]);
+    for (const query of ["j. smith", "JANE", "smith", "@example", "999123", "555-0100", "female", "GHIN"]) {
+      expect(filterVisiblePlayers(players, false, ` ${query} `).map(x => x.playerId)).toEqual([871234]);
     }
+    expect(filterVisiblePlayers(players, false, "871234")).toEqual([]);
     expect(filterVisiblePlayers(players, false, "not-a-player")).toEqual([]);
     expect(filterVisiblePlayers(players, true, "bob").map(x => x.playerId)).toEqual([27]);
   });

@@ -75,7 +75,6 @@ export default function CoursesPage() {
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
-                <th style={thStyle}>Course #</th>
                 <th style={thStyle}>Course</th>
                 <th style={thStyle}>Location</th>
                 <th style={thStyle}>Tees</th>
@@ -86,7 +85,6 @@ export default function CoursesPage() {
             <tbody>
               {courses.map((course) => (
                 <tr key={course.courseId}>
-                  <td style={tdStyle}>{course.legacyCourseNumber ?? ""}</td>
                   <td style={tdStyle}>{course.courseName}</td>
                   <td style={tdStyle}>{course.location ?? ""}</td>
                   <td style={tdStyle}>{course.teeCount}</td>

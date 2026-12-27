@@ -26,14 +26,9 @@ import {
 
 function formatEventRoundLabel(
   roundNumber?: number | null,
-  fallbackRoundId?: number | null,
 ): string {
   if (typeof roundNumber === "number" && Number.isFinite(roundNumber)) {
     return `Round ${roundNumber}`;
-  }
-
-  if (typeof fallbackRoundId === "number" && Number.isFinite(fallbackRoundId)) {
-    return `Round ${fallbackRoundId}`;
   }
 
   return "Round";
@@ -257,10 +252,7 @@ export default function RoundTeamAssignmentPage() {
     );
   }
 
-  const eventRoundLabel = formatEventRoundLabel(
-    eventRoundNumber,
-    Number(roundId),
-  );
+  const eventRoundLabel = formatEventRoundLabel(eventRoundNumber);
 
   return (
     <div style={pageContainerMediumStyle} className="gem-workflow gem-team-assignment">

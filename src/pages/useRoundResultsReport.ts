@@ -394,7 +394,7 @@ export function useRoundResultsReport({
       }
     }
 
-    const baseName = sanitizeFileName(`${tripName || "event"}-${status.courseName || "round"}-${status.roundDate || status.roundId}-results`);
+    const baseName = sanitizeFileName(`${tripName || "event"}-${status.courseName || "round"}-${status.roundDate || eventRoundLabel}-results`);
     downloadCsv(`${baseName}.csv`, rows);
   }
 

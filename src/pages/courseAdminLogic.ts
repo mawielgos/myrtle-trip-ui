@@ -42,8 +42,6 @@ export function filterAdminCourses(
     const searchableText = [
       course.courseName,
       course.location,
-      course.legacyCourseNumber == null ? "" : String(course.legacyCourseNumber),
-      String(course.courseId),
     ].join(" ").toLowerCase();
     return searchableText.includes(normalizedSearch);
   });

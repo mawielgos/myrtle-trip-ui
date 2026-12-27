@@ -72,6 +72,7 @@ describe("Player edit page characterization (before extraction)", () => {
     expect(textbox("Last Name").value).toBe("Golfer");
     expect(textbox("Email").value).toBe("alex@example.com");
     expect(screen.getByText("Active • GHIN 123456")).toBeInTheDocument();
+    expect(screen.queryByText(/Player ID:/)).not.toBeInTheDocument();
   });
 
   it("recomputes the read-only display name and summary when names change", async () => {

@@ -21,8 +21,6 @@ export default function CourseAdminList({
     { key: "name", label: "Course", className: "gem-master-name", value: course => course.courseName, render: course => <strong>{course.courseName}</strong> },
     { key: "location", label: "Location", value: course => course.location, render: course => formatValue(course.location) },
     { key: "tees", label: "Tees", className: "gem-master-number", value: course => course.teeCount, render: course => course.teeCount },
-    { key: "legacy", label: "Course #", className: "gem-master-number", value: course => course.legacyCourseNumber, render: course => formatValue(course.legacyCourseNumber) },
-    { key: "id", label: "ID", className: "gem-master-number", value: course => course.courseId, render: course => course.courseId },
     { key: "status", label: "Status", value: course => course.active ? "Active" : "Inactive", render: course => <span style={buildStatusBadgeStyle(course.active)}>{course.active ? "Active" : "Inactive"}</span> },
     { key: "actions", label: "Actions", className: "gem-actions-column", render: course => <div className="gem-master-actions">
       <button type="button" style={buttonStyle} onClick={() => navigateToEditCourse(course.courseId)}>Edit</button>

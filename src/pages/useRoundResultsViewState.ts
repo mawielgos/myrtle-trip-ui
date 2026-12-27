@@ -67,13 +67,9 @@ function getEventRoundNumber(
   return matchedRound?.roundNumber ?? null;
 }
 
-function formatEventRoundLabel(roundNumber?: number | null, fallbackRoundId?: number | null): string {
+function formatEventRoundLabel(roundNumber?: number | null): string {
   if (typeof roundNumber === "number" && Number.isFinite(roundNumber)) {
     return `Round ${roundNumber}`;
-  }
-
-  if (typeof fallbackRoundId === "number" && Number.isFinite(fallbackRoundId)) {
-    return `Round ${fallbackRoundId}`;
   }
 
   return "Round";
@@ -309,7 +305,7 @@ export function useRoundResultsViewState({
     status?.scrambleTeamSize,
   );
   const eventRoundNumber = getEventRoundNumber(status, tripRounds);
-  const eventRoundLabel = formatEventRoundLabel(eventRoundNumber, status?.roundId);
+  const eventRoundLabel = formatEventRoundLabel(eventRoundNumber);
 
   return {
     holes,

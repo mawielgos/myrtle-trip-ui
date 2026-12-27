@@ -63,21 +63,20 @@ describe("Courses page characterization (before changes)", () => {
     expect(screen.getByText("Willow Creek")).toBeInTheDocument();
   });
 
-  it("shows course number, location, and tee count in their columns", async () => {
+  it("shows course, location, and tee count without the legacy number", async () => {
     await loadPage();
     const headings = screen.getAllByRole("columnheader").map((el) => el.textContent);
-    expect(headings).toEqual(["Course #", "Course", "Location", "Tees", "Active", "Actions"]);
+    expect(headings).toEqual(["Course", "Location", "Tees", "Active", "Actions"]);
     const firstRow = screen.getAllByRole("row")[1];
-    expect(within(firstRow).getAllByRole("cell").map((el) => el.textContent)).toEqual(["8", "Oak Ridge", "North Hills", "3", "Yes", "Open"]);
+    expect(within(firstRow).getAllByRole("cell").map((el) => el.textContent)).toEqual(["Oak Ridge", "North Hills", "3", "Yes", "Open"]);
   });
 
-  it("renders missing course number and location as empty cells", async () => {
+  it("renders missing location as an empty cell", async () => {
     mocks.getAdminCourses.mockResolvedValueOnce([course({ legacyCourseNumber: null, location: null })]);
     await loadPage();
     expect(screen.getByText("1 course")).toBeInTheDocument();
     const cells = within(screen.getAllByRole("row")[1]).getAllByRole("cell");
-    expect(cells[0]).toBeEmptyDOMElement();
-    expect(cells[2]).toBeEmptyDOMElement();
+    expect(cells[1]).toBeEmptyDOMElement();
   });
 
   it("shows an empty-state message when the server returns no courses", async () => {

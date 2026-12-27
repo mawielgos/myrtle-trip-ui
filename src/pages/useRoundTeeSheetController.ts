@@ -64,13 +64,13 @@ export function useRoundTeeSheetController() {
   function handleExportCsv(): void {
     if (!round) return;
     const rows = buildTeeSheetCsvRows(groups, playersById);
-    const baseName = sanitizeFileName(`${round.courseName || "round"}-${round.roundDate || round.roundId}-tee-sheet`);
+    const baseName = sanitizeFileName(`${round.courseName || "round"}-${round.roundDate || (round.roundNumber != null ? `Round ${round.roundNumber}` : "Round")}-tee-sheet`);
     downloadCsv(`${baseName}.csv`, rows);
   }
 
   function handlePrint(): void {
     if (!round) return;
-    printWithReportTitle(buildReportFileTitle(round.courseName || "Event", "Tee Sheet", round.roundDate || `Round ${round.roundId}`));
+    printWithReportTitle(buildReportFileTitle(round.courseName || "Event", "Tee Sheet", round.roundDate || (round.roundNumber != null ? `Round ${round.roundNumber}` : "Round")));
   }
 
   function handleOpenGroups(): void {

@@ -129,7 +129,6 @@ export function filterVisiblePlayers(
       player.handicapMethod,
       player.gender,
       formatGender(player.gender),
-      String(player.playerId),
     ]
       .join(" ")
       .toLowerCase();

@@ -62,7 +62,7 @@ export default function PlayerEditPage() {
         </div>
 
         <div style={{ minWidth: 0 }}>
-          <PlayerEditSummary isNew={isNew} playerDetail={playerDetail} form={form} computedDisplayName={computedDisplayName} />
+          <PlayerEditSummary form={form} computedDisplayName={computedDisplayName} />
         </div>
       </div>
     </div>

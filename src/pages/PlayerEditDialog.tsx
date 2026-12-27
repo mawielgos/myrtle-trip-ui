@@ -247,11 +247,6 @@ export default function PlayerEditDialog({
                       color: "#444",
                     }}
                   >
-                    {!isNew && playerDetail ? (
-                      <div>
-                        Player ID: <strong>{playerDetail.playerId}</strong>
-                      </div>
-                    ) : null}
                     <div>
                       Display Name: <strong>{formatValue(computedDisplayName)}</strong>
                     </div>

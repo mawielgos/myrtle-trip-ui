@@ -46,7 +46,7 @@ export default function PlayerAdminPage() {
             style={inputStyle}
             value={searchText}
             onChange={(event) => controller.setSearchText(event.target.value)}
-            placeholder="Search players by name, gender, email, GHIN, cell, method, or ID"
+            placeholder="Search players by name, gender, email, GHIN, cell, or method"
           />
 
           <label

@@ -36,7 +36,7 @@ const courses = () => [
   course(),
   course({ courseId: 22, legacyCourseNumber: 14, courseName: "Willow Creek", location: "South Valley", teeCount: 2, active: false }),
 ];
-const search = () => screen.getByPlaceholderText("Search courses by name, location, course number, or ID") as HTMLInputElement;
+const search = () => screen.getByPlaceholderText("Search courses by name or location") as HTMLInputElement;
 const onlyActive = () => screen.getByRole("checkbox", { name: "Only Active Courses" }) as HTMLInputElement;
 
 beforeEach(() => {
@@ -58,6 +58,10 @@ describe("Course master list characterization (before extraction)", () => {
     expect(screen.getByRole("heading", { name: "Course Master" })).toBeInTheDocument();
     expect(screen.getByText("1 showing • 2 total • 1 active")).toBeInTheDocument();
     expect(onlyActive()).toBeChecked();
+    expect(screen.queryByRole("columnheader", { name: "ID", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Course #", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "11", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "8", exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText("Willow Creek")).not.toBeInTheDocument();
     expect(within(screen.getByText("Oak Ridge").closest("tr")!).getByRole("cell", { name: "3", exact: true })).toBeInTheDocument();
   });
@@ -91,15 +95,13 @@ describe("Course master list characterization (before extraction)", () => {
     expect(screen.queryByText("Oak Ridge")).not.toBeInTheDocument();
     expect(screen.getByText("1 showing • 2 total • 1 active")).toBeInTheDocument();
   });
-  it("searches course number and internal course ID", async () => {
+  it("does not search hidden course numbers or internal IDs", async () => {
     await loaded();
     fireEvent.click(onlyActive());
-    fireEvent.change(search(), { target: { value: "14" } });
-    expect(screen.getByText("Willow Creek")).toBeInTheDocument();
-    expect(screen.queryByText("Oak Ridge")).not.toBeInTheDocument();
-    fireEvent.change(search(), { target: { value: "11" } });
-    expect(screen.getByText("Oak Ridge")).toBeInTheDocument();
-    expect(screen.queryByText("Willow Creek")).not.toBeInTheDocument();
+    for (const query of ["14", "11"]) {
+      fireEvent.change(search(), { target: { value: query } });
+      expect(screen.getByText("No courses match the current search.")).toBeInTheDocument();
+    }
   });
   it("shows distinct empty-state guidance for active filtering, searches, and an empty course list", async () => {
     mocks.getAdminCourses.mockResolvedValueOnce([course({ active: false })]);

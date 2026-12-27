@@ -26,7 +26,6 @@ export default function PlayerAdminList({ players, loading, error, searchText, o
     { key: "gender", label: "Gender", value: player => formatGender(player.gender), render: player => formatGender(player.gender) },
     { key: "email", label: "Email", className: "gem-master-contact", value: player => player.email, render: player => formatValue(player.email) },
     { key: "cell", label: "Cell", value: player => player.cell, render: player => formatValue(player.cell) },
-    { key: "id", label: "ID", className: "gem-master-number", value: player => player.playerId, render: player => player.playerId },
     { key: "status", label: "Status", value: player => player.active ? "Active" : "Inactive", render: player => <span style={buildStatusBadgeStyle(player.active)}>{player.active ? "Active" : "Inactive"}</span> },
     { key: "actions", label: "Actions", className: "gem-actions-column", render: player => <div className="gem-master-actions">
       <button type="button" style={buttonStyle} onClick={() => onEdit(player.playerId)}>Edit</button>

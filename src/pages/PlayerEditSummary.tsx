@@ -1,16 +1,14 @@
-import type { PlayerDetail, SavePlayerRequest } from "../types/player";
+import type { SavePlayerRequest } from "../types/player";
 import { sectionStyle } from "../styles/uiStyles";
 import { formatHandicapMethod } from "../utils/handicapMethod";
 import { formatPlayerValue, formatPlayerGender } from "./playerEditLogic";
 
 type Props = {
-  isNew: boolean;
-  playerDetail: PlayerDetail | null;
   form: SavePlayerRequest;
   computedDisplayName: string;
 };
 
-export default function PlayerEditSummary({ isNew, playerDetail, form, computedDisplayName }: Props) {
+export default function PlayerEditSummary({ form, computedDisplayName }: Props) {
   return (
           <div style={{ ...sectionStyle, marginBottom: 0 }}>
             <h2 style={{ marginTop: 0, marginBottom: "12px" }}>Summary</h2>
@@ -24,11 +22,6 @@ export default function PlayerEditSummary({ isNew, playerDetail, form, computedD
                 color: "#444",
               }}
             >
-              {!isNew && playerDetail ? (
-                <div>
-                  Player ID: <strong>{playerDetail.playerId}</strong>
-                </div>
-              ) : null}
               <div>
                 Display Name: <strong>{formatPlayerValue(computedDisplayName)}</strong>
               </div>

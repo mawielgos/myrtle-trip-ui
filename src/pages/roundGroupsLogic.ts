@@ -312,7 +312,7 @@ export function getTeeLabel(
 ): string {
   if (roundTeeId == null) return "No tee selected";
   const tee = teeOptions.find((option) => option.roundTeeId === roundTeeId);
-  return tee?.displayName || tee?.teeName || `Tee ${roundTeeId}`;
+  return tee?.displayName || tee?.teeName || "Unknown tee";
 }
 
 export function addMinutesToTime(

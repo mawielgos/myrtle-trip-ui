@@ -24,9 +24,8 @@ type Props = {
   updateScrambleTotal: (roundTeamId: number, value: string) => void; updateScrambleMode: (mode: ScrambleScoreEntryMode) => void; updateTee: (scorecardId: number, roundTeeId: number) => void; updateWithdrawalStatus: (scorecardId: number, withdrawalHoleNumber: number | null) => void; markRowWithdrawn: (scorecardId: number) => void;
 };
 
-function formatEventRoundLabel(roundNumber?: number | null, fallbackRoundId?: number | null): string {
+function formatEventRoundLabel(roundNumber?: number | null): string {
   if (typeof roundNumber === "number" && Number.isFinite(roundNumber)) return `Round ${roundNumber}`;
-  if (typeof fallbackRoundId === "number" && Number.isFinite(fallbackRoundId)) return `Round ${fallbackRoundId}`;
   return "Round";
 }
 
@@ -52,7 +51,7 @@ export default function RoundScoringView(props: Props) {
   const scrambleTeamSize = status.scrambleTeamSize === 2 || status.scrambleTeamSize === 3 || status.scrambleTeamSize === 4 ? status.scrambleTeamSize : 4;
   const scrambleGameLabel = `${scrambleTeamSize}-Person Scramble`;
   const scrambleModeLabel = scrambleEntryMode === "TOTAL" ? "Scoring Mode: Total Team Score" : "Scoring Mode: Hole-by-Hole";
-  const eventRoundLabel = formatEventRoundLabel(eventRoundNumber, status.roundId);
+  const eventRoundLabel = formatEventRoundLabel(eventRoundNumber);
   const actionProps = { format: status.format, scoringReadOnly, finalized: status.finalized, canFinalize, hasIncompleteScorecards, isScramble, readinessBlocksScoring, showSaveButton, saveDisabled, saveButtonLabel, saving, refreshHandicapsDisabled, refreshingHandicaps, hasChanges, finalizeDisabled, finalizing, handleSaveScores, handleRefreshHandicaps, handleFinalizeRound };
   return (
     <div style={pageContainerWideStyle} className={`gem-workflow gem-round-scoring${cardLayout ? " gem-scorecards" : ""}`}>

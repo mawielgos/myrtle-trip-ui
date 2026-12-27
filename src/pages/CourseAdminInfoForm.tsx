@@ -18,21 +18,6 @@ export default function CourseAdminInfoForm({ form, saving, updateField, handleS
               }}
             >
               <div>
-                <div style={labelStyle}>Course #</div>
-                <input
-                  style={formInputStyle}
-                  type="number"
-                  value={form.legacyCourseNumber ?? ""}
-                  onChange={(e) =>
-                    updateField(
-                      "legacyCourseNumber",
-                      e.target.value === "" ? null : Number(e.target.value)
-                    )
-                  }
-                />
-              </div>
-
-              <div>
                 <div style={labelStyle}>Course Name</div>
                 <input
                   style={formInputStyle}
