@@ -193,29 +193,43 @@
   .gem-create-date-range, .gem-create-handicap-method { grid-column: auto; }
 }
 
-/* Individual hole data is visible in the desktop grid only when needed. */
+/* Keep the named tee rows together as a sticky header, even when labels wrap. */
 .gem-hole-profile-note {
   margin: 0 0 8px;
   color: #526574;
   font-size: 0.85rem;
 }
-.gem-player-hole-profile {
-  display: block;
-  white-space: nowrap;
-  font-size: 10px;
+.gem-round-scoring .scorecard-grid--players thead {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+/* Avoid a sticky block taller than the scroll viewport in unusual multi-tee rounds. */
+.gem-round-scoring .scorecard-grid--many-profiles thead { position: static; }
+.gem-round-scoring .scorecard-grid--players thead th { top: auto !important; }
+.gem-round-scoring .scorecard-grid--players .scorecard-info-header th {
+  height: 26px;
+  box-sizing: border-box;
+}
+.gem-round-scoring .scorecard-grid--players .gem-scoring-profile-label {
+  white-space: normal;
+  letter-spacing: 0;
   line-height: 1.2;
-  color: #526574;
-  text-align: center;
-  padding: 2px 1px;
+  overflow-wrap: anywhere;
+  padding: 3px 6px !important;
 }
-.gem-round-scoring.gem-scorecards .gem-player-hole-profile {
-  display: none;
+.gem-scoring-tee-name, .gem-scoring-tee-rating {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
-
-.gem-round-scoring:not(.gem-scorecards) .scorecard-grid--mixed-profiles .scorecard-score-cell {
-  height: 49px;
-  min-width: 42px;
+.gem-scoring-tee-name { font-weight: 600; color: #203b4c; }
+.gem-scoring-tee-rating { font-size: 0.68rem; color: #526574; }
+.gem-round-scoring .scorecard-grid--read-only .scorecard-score-input:disabled:not([placeholder="WD"]) {
+  color: #203b4c !important;
+  -webkit-text-fill-color: #203b4c;
+  background: transparent !important;
+  cursor: default;
 }
-.gem-round-scoring:not(.gem-scorecards) .scorecard-grid--mixed-profiles .scorecard-score-input {
-  height: 30px !important;
-}
+.gem-round-scoring.gem-scorecards .gem-grid-profile-note { display: none; }

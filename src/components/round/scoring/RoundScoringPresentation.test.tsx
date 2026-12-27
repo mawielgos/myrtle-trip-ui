@@ -99,9 +99,6 @@ describe("Round scoring presentation components", () => {
       <RoundPlayerScoringSection
         rows={[row]}
         headerHoles={holeMeta}
-        frontNineParTotal={36}
-        backNineParTotal={36}
-        totalParTotal={72}
         teeOptions={[
           {
             roundTeeId: 101,
@@ -128,30 +125,44 @@ describe("Round scoring presentation components", () => {
     expect(screen.getByRole("combobox")).toHaveValue("101");
     expect(screen.getByText("64")).toBeInTheDocument();
   });
-  it("shows individual hole metadata in the mixed scoring grid and hides stale data for an unsaved tee change", () => {
+  it("uses named header rows and clean score cells, including when a tee change is pending", () => {
     const row: ScoreRow = {
       scorecardId: 11, playerId: 22, playerName: "Player One",
-      roundTeeId: 101, savedRoundTeeId: 101, courseHandicap: 9, playingHandicap: 8,
+      roundTeeId: 101, savedRoundTeeId: 101, currentTeeName: "Redtail Hawk", gender: "M", courseHandicap: 9, playingHandicap: 8,
       netScore: 64, holes: Array(18).fill("4"), holeMeta,
     };
     const other: ScoreRow = { ...row, scorecardId: 12, playerId: 23, playerName: "Player Two",
-      gender: "F", holeMeta: holeMeta.map(h => ({ ...h, par: h.holeNumber === 18 ? 5 : 4, handicap: 19 - h.holeNumber })) };
+      roundTeeId: 102, savedRoundTeeId: 102, currentTeeName: "White Egret", gender: "F", holeMeta: holeMeta.map(h => ({ ...h, par: h.holeNumber === 18 ? 5 : 4, handicap: 19 - h.holeNumber })) };
     const props = {
       headerHoles: holeMeta.map(h => ({ ...h, handicap: null, par: h.holeNumber === 18 ? null : 4 })),
-      mixedHoleProfiles: true, frontNineParTotal: 36, backNineParTotal: 0, totalParTotal: 0,
       teeOptions: [], defaultRoundTeeId: 101, saving: false, finalizing: false, scoringReadOnly: false,
       setInputRef: vi.fn(), updateTee: vi.fn(), updateWithdrawalStatus: vi.fn(),
       markRowWithdrawn: vi.fn(), handlePlayerHoleChange: vi.fn(), handleHoleKeyDown: vi.fn(),
     };
     const { rerender } = render(<RoundPlayerScoringSection {...props} rows={[row, other]} />);
     const lastHole = screen.getByRole("textbox", { name: "Player Two, hole 18" });
-    expect(lastHole.closest("td")).toHaveTextContent("P5 H1");
+    expect(lastHole.closest("td")).not.toHaveTextContent("P5 H1");
     expect(lastHole.closest("td")).toHaveAttribute("data-par", "5");
-    rerender(<RoundPlayerScoringSection {...props} rows={[row, { ...other, roundTeeId: 102 }]} />);
+    expect(lastHole.closest("td")).toHaveAttribute("data-hcp", "1");
+    expect(lastHole.closest("td")).toHaveAttribute("title", "Par 5 · Stroke Index 1");
+    const getHeaderRow = (name: string) => screen.getByRole("rowheader", { name, exact: true }).closest("tr")!;
+    expect(getHeaderRow("Redtail Hawk — Par").querySelectorAll("th")[24]).toHaveTextContent("4");
+    expect(getHeaderRow("White Egret — Par").querySelectorAll("th")[24]).toHaveTextContent("5");
+    expect(getHeaderRow("White Egret — Stroke Index").querySelectorAll("th")[24]).toHaveTextContent("1");
+    rerender(<RoundPlayerScoringSection {...props} rows={[row, { ...other, roundTeeId: 103 }]} />);
     expect(screen.getByText(/Save tee changes to refresh/)).toBeInTheDocument();
     const pending = screen.getByRole("textbox", { name: "Player Two, hole 18" });
     expect(pending).toHaveValue("4");
     expect(pending.closest("td")).not.toHaveAttribute("data-par");
+    expect(pending.closest("td")).not.toHaveAttribute("data-hcp");
+    expect(screen.queryByRole("rowheader", { name: "White Egret — Par" })).not.toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Redtail Hawk — Par" })).toBeInTheDocument();
     expect(pending.closest("tr")?.querySelector('[data-label="Net"]')).toBeEmptyDOMElement();
+
+    rerender(<RoundPlayerScoringSection {...props} scoringReadOnly rows={[row, { ...other, currentTeeName: "Redtail Hawk" }]} />);
+    expect(screen.getByRole("rowheader", { name: "Redtail Hawk · Men — Par" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Redtail Hawk · Women — Stroke Index" })).toBeInTheDocument();
+    expect(screen.getByText("Redtail Hawk · Women", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Player Two, hole 18" })).toBeDisabled();
   });
 });

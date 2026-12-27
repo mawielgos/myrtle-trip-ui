@@ -347,10 +347,10 @@ export default function ScoreGrid({ data }: { data: ScoreGridData }) {
           </tr>
         ) : null}
 
-        {data.holeProfileNote && <tr><th colSpan={totalColumns} style={{ ...staticLeftCellStyle, fontWeight: 400 }}>{data.holeProfileNote}</th></tr>}
+        {data.holeProfileNote && <tr><th colSpan={totalColumns} style={{ ...staticLeftCellStyle, fontWeight: 400, whiteSpace: "normal" }}>{data.holeProfileNote}</th></tr>}
         {data.metaRows.map((row) => (
           <tr key={`meta-row-${row.label}`}>
-            <th colSpan={2} style={staticLeftCellStyle}>
+            <th colSpan={2} scope="row" style={{ ...staticLeftCellStyle, whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.2 }}>
               {row.label}
             </th>
             {row.values.map((value, index) => (
@@ -445,7 +445,7 @@ export default function ScoreGrid({ data }: { data: ScoreGridData }) {
                     <td rowSpan={2} style={staticPlayerNameCellStyle}>
                       <div style={player.playerName === "Ghost Player" ? ghostPlayerNameStyle : undefined}>
                         {player.playerName}
-                        {player.holeProfileLabel && <div style={{ fontSize: "11px", fontWeight: 400, color: "#526574" }}>{player.holeProfileLabel}</div>}
+                        {player.holeProfileLabel && <div style={{ fontSize: "11px", fontWeight: 400, color: "#526574", whiteSpace: "normal", overflowWrap: "anywhere" }}>{player.holeProfileLabel}</div>}
                       </div>
                     </td>
                     <td rowSpan={2} style={strokesLabelCellStyle}>

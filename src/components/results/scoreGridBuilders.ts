@@ -1,4 +1,4 @@
-import { holeProfileKey, normalizeHoleProfile, sumKnownPars } from "../../utils/holeProfiles";
+import { buildNamedHoleProfiles, normalizeHoleProfile, sumKnownPars } from "../../utils/holeProfiles";
 import { formatGameDescription } from "../../utils/gameFormat";
 import type { HoleGameResult, HoleScoreDto, RoundGameResult, RoundScorecardSummary, ScorecardDetail } from "../../types/round";
 import type { ScoreGridBuildContext, ScoreGridCellVariant, ScoreGridData, ScoreGridMetaRow, ScoreGridPlayerRow, ScoreGridSection } from "./scoreGridTypes";
@@ -288,38 +288,31 @@ export function buildScoreGridData(
   orderedTeams: RoundGameResult["teams"],
   subtitle?: string,
 ): ScoreGridData {
-  // Group identical actual hole data, not tee names: a shared tee may have
-  // different men's/women's pars or stroke indexes. Missing data stays blank.
   const players = groups.flatMap(group => group.players);
-  const profiles = new Map<string, { profile: ReturnType<typeof normalizeHoleProfile>; code: string }>();
-  const keyForPlayer = (player: TeamPlayerResult) =>
-    holeProfileKey(normalizeHoleProfile(context.holes, player.detail?.holes ?? []));
-  for (const player of players) {
-    const key = keyForPlayer(player);
-    if (!profiles.has(key)) {
-      profiles.set(key, {
-        profile: normalizeHoleProfile(context.holes, player.detail?.holes ?? []),
-        code: String(profiles.size + 1),
-      });
-    }
-  }
-  const mixed = profiles.size > 1;
+  const { profiles, mixed, labelsByScorecard } = buildNamedHoleProfiles(context.holes, players.map(player => ({
+    scorecardId: player.summary.scorecardId,
+    // Detail.teeName is the round default, not necessarily the golfer's tee.
+    teeName: player.detail?.currentTeeName ?? player.summary.currentTeeName
+      ?? player.summary.teeName ?? player.detail?.teeName,
+    gender: player.gender,
+    holes: player.detail?.holes ?? [],
+  })));
   const metaRows: ScoreGridMetaRow[] = [];
   const addProfile = (profile: ReturnType<typeof normalizeHoleProfile>, suffix = "") => {
     metaRows.push({
-      label: "Par" + suffix,
+      label: suffix ? suffix + " — Par" : "Par",
       values: profile.map(hole => hole.par),
       out: sumKnownPars(profile.filter(hole => hole.holeNumber <= 9)) || null,
       in: sumKnownPars(profile.filter(hole => hole.holeNumber >= 10)) || null,
       total: sumKnownPars(profile) || null,
     }, {
-      label: "Course Handicap" + suffix,
+      label: suffix ? suffix + " — Stroke Index" : "Stroke Index",
       values: profile.map(hole => hole.handicap),
     });
   };
-  if (profiles.size > 0) {
-    for (const { profile, code } of profiles.values()) {
-      addProfile(profile, mixed ? " (" + code + ")" : "");
+  if (profiles.length > 0) {
+    for (const { profile, label } of profiles) {
+      addProfile(profile, mixed ? label : "");
     }
   } else {
     addProfile(normalizeHoleProfile(context.holes, context.holeMeta));
@@ -392,11 +385,7 @@ export function buildScoreGridData(
       return {
         key: `player-${player.summary.scorecardId}`,
         playerName: player.summary.playerName,
-        holeProfileLabel: mixed ? [
-          player.detail?.teeName ?? player.summary.teeName,
-          player.gender === "F" ? "Women" : player.gender === "M" ? "Men" : null,
-          "Profile " + profiles.get(keyForPlayer(player))?.code,
-        ].filter(Boolean).join(" · ") : undefined,
+        holeProfileLabel: mixed ? labelsByScorecard.get(player.summary.scorecardId) : undefined,
         courseHandicap: player.summary.courseHandicap ?? null,
         grossValues,
         netValues,
@@ -437,7 +426,7 @@ export function buildScoreGridData(
     subtitle,
     holes: context.holes,
     metaRows,
-    holeProfileNote: mixed ? "Par and stroke index rows are identified by each golfer’s profile. Blank hole data is unavailable." : undefined,
+    holeProfileNote: mixed ? "Match each golfer’s tee to the Par and Stroke Index rows. Blank values are unavailable." : undefined,
     sections,
   };
 }

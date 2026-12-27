@@ -820,13 +820,22 @@ for (const womenDefaultTee of ["shared", "separate"] as const) {
     expect(woman.holes[0]).toMatchObject({ par: 4, handicap: 18, netStrokes: 9, adjustedStrokes: 6 });
     expect(woman.holes[17]).toMatchObject({ par: 5, handicap: 1, netStrokes: 8, adjustedStrokes: 8 });
     await page.goto(`/rounds/${id}/scoring`);
-    await expect(page.getByText("Par and stroke index vary by golfer", { exact: false })).toBeVisible();
+    await expect(page.getByText("Match each golfer’s tee to the Par and Stroke Index rows.", { exact: false })).toBeVisible();
+    const manLabel = sameTee ? "E2E White · Men" : "E2E White";
+    const womanLabel = sameTee ? "E2E White · Women" : "E2E Red";
+    for (const [label, par, strokeIndex] of [[manLabel, "4", "18"], [womanLabel, "5", "1"]]) {
+      const parRow = page.getByRole("rowheader", { name: label + " — Par", exact: true }).locator("..");
+      const indexRow = page.getByRole("rowheader", { name: label + " — Stroke Index", exact: true }).locator("..");
+      await expect(parRow.locator("th").nth(24)).toHaveText(par);
+      await expect(indexRow.locator("th").nth(24)).toHaveText(strokeIndex);
+    }
     const manLast = page.getByRole("textbox", { name: `${f.players[0].name}, hole 18` }).locator("..");
     const womanLast = page.getByRole("textbox", { name: `${f.players[1].name}, hole 18` }).locator("..");
     await expect(manLast).toHaveAttribute("data-par", "4");
     await expect(manLast).toHaveAttribute("data-hcp", "18");
     await expect(womanLast).toHaveAttribute("data-par", "5");
     await expect(womanLast).toHaveAttribute("data-hcp", "1");
+    await expect(womanLast.locator(".gem-player-hole-profile")).toHaveCount(0);
     await r.finalize();
     await page.goto(`/rounds/${id}/results`);
     await expect(page.getByText("Varies by golfer", { exact: true })).toBeVisible();

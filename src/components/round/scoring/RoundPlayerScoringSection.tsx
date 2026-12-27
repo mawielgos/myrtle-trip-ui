@@ -1,5 +1,6 @@
 import React from "react";
 import type { RoundTeeOption } from "../../../types/round";
+import { buildNamedHoleProfiles, normalizeHoleProfile, sumKnownPars } from "../../../utils/holeProfiles";
 import { compactSelectStyle, sectionStyle } from "../../../styles/uiStyles";
 import {
   formatPostingAdjustedScore,
@@ -24,8 +25,6 @@ import {
   scoringTableWrapStyle,
   stickyColumnStyle,
   stickyScoringHeaderRowOneStyle,
-  stickyScoringHeaderRowThreeStyle,
-  stickyScoringHeaderRowTwoStyle,
   tableStyle,
   tdStyle,
   teeSelectStyle,
@@ -36,11 +35,7 @@ type HoleMeta = ScoreRow["holeMeta"][number];
 
 type Props = {
   rows: ScoreRow[];
-  mixedHoleProfiles?: boolean;
   headerHoles: HoleMeta[];
-  frontNineParTotal: number;
-  backNineParTotal: number;
-  totalParTotal: number;
   teeOptions: RoundTeeOption[];
   defaultRoundTeeId: number | null;
   saving: boolean;
@@ -99,21 +94,39 @@ function keepScoreInputValueSelected(event: React.MouseEvent<HTMLInputElement>):
 
 export default function RoundPlayerScoringSection(props: Props) {
   const {
-    rows, mixedHoleProfiles, headerHoles, frontNineParTotal, backNineParTotal, totalParTotal,
+    rows, headerHoles,
     teeOptions, defaultRoundTeeId, saving, finalizing, scoringReadOnly,
     setInputRef, updateTee, updateWithdrawalStatus, markRowWithdrawn,
     handlePlayerHoleChange, handleHoleKeyDown,
   } = props;
 
+  const holeNumbers = headerHoles.map(hole => hole.holeNumber);
+  const savedRows = rows.filter(row => !hasPendingScoringTee(row));
+  const { profiles, mixed, labelsByScorecard } = buildNamedHoleProfiles(holeNumbers, savedRows.map(row => ({
+    scorecardId: row.scorecardId,
+    teeName: row.currentTeeName || teeOptions.find(tee => tee.roundTeeId === (row.roundTeeId ?? defaultRoundTeeId))?.teeName || row.teeName,
+    gender: row.gender,
+    holes: row.holeMeta,
+  })));
+  const headerProfiles = profiles.length ? profiles : [{ profile: normalizeHoleProfile(holeNumbers, []), label: "" }];
+  const hasPendingTees = rows.some(hasPendingScoringTee);
+
   function renderTeeSelector(row: ScoreRow): React.ReactNode {
     const eligibleTees = getEligibleSortedTeesForPlayer(teeOptions, row.gender);
-    if (eligibleTees.length === 0) return <span>{getDisplayTeeName(row)}</span>;
     const selectedRoundTeeId = row.roundTeeId ?? defaultRoundTeeId;
     const selectedTee = eligibleTees.find(tee => tee.roundTeeId === selectedRoundTeeId);
+    const pending = hasPendingScoringTee(row);
+    const profileLabel = pending ? undefined : labelsByScorecard.get(row.scorecardId);
+    if (scoringReadOnly || eligibleTees.length === 0) {
+      return <span className="gem-scoring-tee-name">{profileLabel ?? (pending ? selectedTee?.teeName || "Unsaved tee" : getDisplayTeeName(row) || selectedTee?.teeName || "")}</span>;
+    }
+    const teeName = selectedTee?.teeName ?? getDisplayTeeName(row);
+    const ratingLabel = profileLabel?.startsWith(teeName + " · ") ? profileLabel.slice(teeName.length + 3) : undefined;
     const selectedTeeIsEligible =
       selectedRoundTeeId == null ||
       eligibleTees.some((tee) => tee.roundTeeId === selectedRoundTeeId);
     return (
+      <>
       <select
         aria-label={`Tee for ${row.playerName}`}
         title={selectedTee ? getTeeDisplayForPlayer(selectedTee, row.gender) : undefined}
@@ -129,15 +142,17 @@ export default function RoundPlayerScoringSection(props: Props) {
           return <option key={tee.roundTeeId} value={tee.roundTeeId} title={detail}>{duplicateName ? detail : tee.teeName}</option>;
         })}
       </select>
+      {pending ? <span className="gem-scoring-tee-rating">Unsaved tee</span> : ratingLabel && <span className="gem-scoring-tee-rating">{ratingLabel}</span>}
+      </>
     );
   }
 
   return (
 <section style={sectionStyle} className="gem-scoring-grid-panel">
-  {mixedHoleProfiles && <p className="gem-hole-profile-note">Par and stroke index vary by golfer or are unavailable. Each golfer’s hole data is shown with their scores (P = par, H = stroke index).</p>}
-  {rows.some(hasPendingScoringTee) && <p className="gem-hole-profile-note">Save tee changes to refresh the affected golfers’ hole data, handicaps and posting/net totals.</p>}
+  {mixed && <p className="gem-hole-profile-note gem-grid-profile-note">Match each golfer’s tee to the Par and Stroke Index rows. Blank values are unavailable.</p>}
+  {hasPendingTees && <p className="gem-hole-profile-note">Save tee changes to refresh the affected golfers’ hole data, handicaps and posting/net totals.</p>}
   <div className="scorecard-grid-wrap gem-scoring-scroll" style={scoringTableWrapStyle} role="region" aria-label="Player scores" tabIndex={0}>
-    <table className={`scorecard-grid scorecard-grid--players${mixedHoleProfiles ? " scorecard-grid--mixed-profiles" : ""}`} style={tableStyle}>
+    <table className={`scorecard-grid scorecard-grid--players${scoringReadOnly ? " scorecard-grid--read-only" : ""}${profiles.length > 3 ? " scorecard-grid--many-profiles" : ""}`} style={tableStyle}>
       <thead>
         <tr className="scorecard-hole-header">
           <th
@@ -255,161 +270,28 @@ export default function RoundPlayerScoringSection(props: Props) {
           </th>
         </tr>
 
-        <tr className="scorecard-info-header scorecard-par-header">
-          <th
-            className="scorecard-row-label"
-            style={{
-              ...centeredThStyle,
-              ...stickyScoringHeaderRowTwoStyle,
-              ...stickyColumnStyle,
-              width: "var(--scorecard-player-width)",
-              minWidth: "var(--scorecard-player-width)",
-              maxWidth: "var(--scorecard-player-width)",
-              zIndex: 7,
-              fontWeight: 500,
-              color: "#555",
-            }}
-          >
-            PAR
-          </th>
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-
-          {headerHoles.slice(0, 9).map((hole) => (
-            <th
-              key={`par-front-${hole.holeNumber}`}
-              style={{
-                ...centeredThStyle,
-                ...stickyScoringHeaderRowTwoStyle,
-                color: "#555",
-                fontWeight: 500,
-              }}
-            >
-              {hole.par ?? ""}
-            </th>
-          ))}
-
-          <th
-            style={{
-              ...centeredThStyle,
-              ...stickyScoringHeaderRowTwoStyle,
-              width: "34px",
-              minWidth: "34px",
-              maxWidth: "34px",
-              fontWeight: 700,
-              color: "#555",
-            }}
-          >
-            {frontNineParTotal || ""}
-          </th>
-
-          {headerHoles.slice(9, 18).map((hole) => (
-            <th
-              key={`par-back-${hole.holeNumber}`}
-              style={{
-                ...centeredThStyle,
-                ...stickyScoringHeaderRowTwoStyle,
-                color: "#555",
-                fontWeight: 500,
-              }}
-            >
-              {hole.par ?? ""}
-            </th>
-          ))}
-
-          <th
-            style={{
-              ...centeredThStyle,
-              ...stickyScoringHeaderRowTwoStyle,
-              width: "34px",
-              minWidth: "34px",
-              maxWidth: "34px",
-              fontWeight: 700,
-              color: "#555",
-            }}
-          >
-            {backNineParTotal || ""}
-          </th>
-
-          <th
-            style={{
-              ...centeredThStyle,
-              ...stickyScoringHeaderRowTwoStyle,
-              width: "40px",
-              minWidth: "40px",
-              maxWidth: "40px",
-              fontWeight: 700,
-              color: "#555",
-            }}
-          >
-            {totalParTotal || ""}
-          </th>
-
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowTwoStyle }} />
-        </tr>
-
-        <tr className="scorecard-info-header scorecard-handicap-header">
-          <th
-            className="scorecard-row-label"
-            style={{
-              ...centeredThStyle,
-              ...stickyScoringHeaderRowThreeStyle,
-              ...stickyColumnStyle,
-              width: "var(--scorecard-player-width)",
-              minWidth: "var(--scorecard-player-width)",
-              maxWidth: "var(--scorecard-player-width)",
-              zIndex: 7,
-              fontWeight: 500,
-              color: "#555",
-            }}
-          >
-            HDCP
-          </th>
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-
-          {headerHoles.slice(0, 9).map((hole) => (
-            <th
-              key={`hcp-front-${hole.holeNumber}`}
-              style={{
-                ...centeredThStyle,
-                ...stickyScoringHeaderRowThreeStyle,
-                color: "#555",
-                fontWeight: 500,
-              }}
-            >
-              {hole.handicap ?? ""}
-            </th>
-          ))}
-
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-
-          {headerHoles.slice(9, 18).map((hole) => (
-            <th
-              key={`hcp-back-${hole.holeNumber}`}
-              style={{
-                ...centeredThStyle,
-                ...stickyScoringHeaderRowThreeStyle,
-                color: "#555",
-                fontWeight: 500,
-              }}
-            >
-              {hole.handicap ?? ""}
-            </th>
-          ))}
-
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-          <th style={{ ...centeredThStyle, ...stickyScoringHeaderRowThreeStyle }} />
-        </tr>
+        {headerProfiles.map(({ profile, label }) => {
+          const showTee = mixed || hasPendingTees;
+          return (["par", "handicap"] as const).map((field) => {
+            const par = field === "par";
+            const rowLabel = (showTee && label ? label + " — " : "") + (par ? "Par" : "Stroke Index");
+            const totals = par
+              ? [sumKnownPars(profile.slice(0, 9)), sumKnownPars(profile.slice(9)), sumKnownPars(profile)]
+              : [0, 0, 0];
+            const values = [
+              ...profile.slice(0, 9).map(hole => hole[field]), totals[0] || null,
+              ...profile.slice(9).map(hole => hole[field]), totals[1] || null,
+              totals[2] || null, null, null,
+            ];
+            return (
+              <tr key={rowLabel} className={`scorecard-info-header ${par ? "scorecard-par-header" : "scorecard-handicap-header"}`}>
+                <th scope="row" title={rowLabel} className="scorecard-row-label gem-scoring-profile-label">{rowLabel}</th>
+                {Array.from({ length: 5 }, (_, i) => <th key={`blank-${i}`} />)}
+                {values.map((value, i) => <th key={`hole-${i}`} style={centeredThStyle}>{value ?? ""}</th>)}
+              </tr>
+            );
+          });
+        })}
       </thead>
 
       <tbody>
@@ -564,7 +446,7 @@ export default function RoundPlayerScoringSection(props: Props) {
               <td className="scorecard-meta-cell" data-label="PH">{pendingTee ? "" : row.playingHandicap ?? ""}</td>
 
               {row.holes.slice(0, 9).map((hole, index) => (
-                <td key={`front-${index}`} data-label={`Hole ${index + 1}`} data-par={pendingTee ? undefined : row.holeMeta[index]?.par ?? undefined} data-hcp={pendingTee ? undefined : row.holeMeta[index]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
+                <td key={`front-${index}`} data-label={`Hole ${index + 1}`} data-par={pendingTee ? undefined : row.holeMeta[index]?.par ?? undefined} data-hcp={pendingTee ? undefined : row.holeMeta[index]?.handicap ?? undefined} title={pendingTee ? undefined : `Par ${row.holeMeta[index]?.par ?? "—"} · Stroke Index ${row.holeMeta[index]?.handicap ?? "—"}`} className="scorecard-score-cell" style={holeCellStyle}>
                   <input
                     ref={(element) =>
                       setInputRef(row.scorecardId, index, element)
@@ -606,7 +488,6 @@ export default function RoundPlayerScoringSection(props: Props) {
                         : holeInputStyle
                     }
                   />
-                  {mixedHoleProfiles && !pendingTee && <span className="gem-player-hole-profile">P{row.holeMeta[index]?.par ?? "–"} H{row.holeMeta[index]?.handicap ?? "–"}</span>}
                 </td>
               ))}
 
@@ -618,7 +499,7 @@ export default function RoundPlayerScoringSection(props: Props) {
               </td>
 
               {row.holes.slice(9, 18).map((hole, index) => (
-                <td key={`back-${index}`} data-label={`Hole ${index + 10}`} data-par={pendingTee ? undefined : row.holeMeta[index + 9]?.par ?? undefined} data-hcp={pendingTee ? undefined : row.holeMeta[index + 9]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
+                <td key={`back-${index}`} data-label={`Hole ${index + 10}`} data-par={pendingTee ? undefined : row.holeMeta[index + 9]?.par ?? undefined} data-hcp={pendingTee ? undefined : row.holeMeta[index + 9]?.handicap ?? undefined} title={pendingTee ? undefined : `Par ${row.holeMeta[index + 9]?.par ?? "—"} · Stroke Index ${row.holeMeta[index + 9]?.handicap ?? "—"}`} className="scorecard-score-cell" style={holeCellStyle}>
                   <input
                     ref={(element) =>
                       setInputRef(row.scorecardId, index + 9, element)
@@ -667,7 +548,6 @@ export default function RoundPlayerScoringSection(props: Props) {
                         : holeInputStyle
                     }
                   />
-                  {mixedHoleProfiles && !pendingTee && <span className="gem-player-hole-profile">P{row.holeMeta[index + 9]?.par ?? "–"} H{row.holeMeta[index + 9]?.handicap ?? "–"}</span>}
                 </td>
               ))}
 

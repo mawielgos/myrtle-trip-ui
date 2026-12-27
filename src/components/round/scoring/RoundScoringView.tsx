@@ -8,7 +8,7 @@ import TripDetailButton from "../../common/TripDetailButton";
 import RoundCorrectionHistoryPanel from "../../RoundCorrectionHistoryPanel";
 import RoundProgressBar from "../RoundProgressBar";
 import { hasPendingScoringTee, type ScoreRow } from "../../../pages/roundScoringLogic";
-import { summarizeHoleProfiles, sumKnownPars } from "../../../utils/holeProfiles";
+import { summarizeHoleProfiles } from "../../../utils/holeProfiles";
 import type { ScrambleTeamRow } from "../../../pages/roundScrambleScoringLogic";
 import RoundScoringActionPanel from "./RoundScoringActionPanel";
 import RoundScrambleScoringSection from "./RoundScrambleScoringSection";
@@ -48,9 +48,7 @@ export default function RoundScoringView(props: Props) {
     Array.from({ length: 18 }, (_, index) => index + 1),
     rows.map(row => hasPendingScoringTee(row) ? [] : row.holeMeta),
   );
-  const frontNineParTotal = sumKnownPars(headerHoles.slice(0, 9));
-  const backNineParTotal = sumKnownPars(headerHoles.slice(9, 18));
-  const totalParTotal = sumKnownPars(headerHoles);
+  const multipleTees = new Set(rows.map(row => row.roundTeeId ?? defaultRoundTeeId)).size > 1;
   const scrambleTeamSize = status.scrambleTeamSize === 2 || status.scrambleTeamSize === 3 || status.scrambleTeamSize === 4 ? status.scrambleTeamSize : 4;
   const scrambleGameLabel = `${scrambleTeamSize}-Person Scramble`;
   const scrambleModeLabel = scrambleEntryMode === "TOTAL" ? "Scoring Mode: Total Team Score" : "Scoring Mode: Hole-by-Hole";
@@ -58,7 +56,7 @@ export default function RoundScoringView(props: Props) {
   const actionProps = { format: status.format, scoringReadOnly, finalized: status.finalized, canFinalize, hasIncompleteScorecards, isScramble, readinessBlocksScoring, showSaveButton, saveDisabled, saveButtonLabel, saving, refreshHandicapsDisabled, refreshingHandicaps, hasChanges, finalizeDisabled, finalizing, handleSaveScores, handleRefreshHandicaps, handleFinalizeRound };
   return (
     <div style={pageContainerWideStyle} className={`gem-workflow gem-round-scoring${cardLayout ? " gem-scorecards" : ""}`}>
-      <PageHeader title="Round Scoring" subtitle={`${eventRoundLabel}${status.courseName ? ` • ${status.courseName}` : ""}${status.teeName ? ` • ${mixedHoleProfiles ? "Default tee: " : ""}${status.teeName}` : ""}${status.roundDate ? ` • ${status.roundDate}` : ""}`} actions={<>
+      <PageHeader title="Round Scoring" subtitle={`${eventRoundLabel}${status.courseName ? ` • ${status.courseName}` : ""}${status.teeName ? ` • ${(mixedHoleProfiles || multipleTees) ? "Default tee: " : ""}${status.teeName}` : ""}${status.roundDate ? ` • ${status.roundDate}` : ""}`} actions={<>
         <TripDetailButton tripId={status.tripId} onBeforeNavigate={confirmIfNeeded} />
         <button type="button" style={buttonStyle} onClick={() => void navigateIfConfirmed(`/rounds/${status.roundId}/results`)}>Results</button>
         <button type="button" style={primaryButtonStyle} onClick={() => void loadPage(status.roundId)}>Refresh</button>
@@ -106,7 +104,7 @@ export default function RoundScoringView(props: Props) {
       {isScramble ? (
         <RoundScrambleScoringSection scrambleGameLabel={scrambleGameLabel} scrambleModeLabel={scrambleModeLabel} scrambleEntryMode={scrambleEntryMode} scrambleRows={visibleScrambleRows} headerHoles={headerHoles} saving={saving} finalizing={finalizing} scoringReadOnly={scoringReadOnly} finalized={status.finalized} updateScrambleMode={updateScrambleMode} updateScrambleTotal={updateScrambleTotal} setInputRef={setInputRef} handleScrambleHoleChange={handleScrambleHoleChange} handleHoleKeyDown={handleHoleKeyDown} />
       ) : (
-        <RoundPlayerScoringSection rows={visibleRows} mixedHoleProfiles={mixedHoleProfiles} headerHoles={headerHoles} frontNineParTotal={frontNineParTotal} backNineParTotal={backNineParTotal} totalParTotal={totalParTotal} teeOptions={teeOptions} defaultRoundTeeId={defaultRoundTeeId} saving={saving} finalizing={finalizing} scoringReadOnly={scoringReadOnly} setInputRef={setInputRef} updateTee={updateTee} updateWithdrawalStatus={updateWithdrawalStatus} markRowWithdrawn={markRowWithdrawn} handlePlayerHoleChange={handlePlayerHoleChange} handleHoleKeyDown={handleHoleKeyDown} />
+        <RoundPlayerScoringSection rows={visibleRows} headerHoles={headerHoles} teeOptions={teeOptions} defaultRoundTeeId={defaultRoundTeeId} saving={saving} finalizing={finalizing} scoringReadOnly={scoringReadOnly} setInputRef={setInputRef} updateTee={updateTee} updateWithdrawalStatus={updateWithdrawalStatus} markRowWithdrawn={markRowWithdrawn} handlePlayerHoleChange={handlePlayerHoleChange} handleHoleKeyDown={handleHoleKeyDown} />
       )}
       <RoundScoringActionPanel location="bottom" {...actionProps} />
       {status.finalized && <RoundCorrectionHistoryPanel roundId={status.roundId} />}

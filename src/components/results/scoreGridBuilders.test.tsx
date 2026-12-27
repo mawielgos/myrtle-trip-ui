@@ -57,19 +57,27 @@ describe("mixed tee hole profiles", () => {
       placement: 1, totalNet: 144 };
     const context = { format: "MIDDLE_MAN", holes, holeMeta: players[0].detail.holes };
     const grid = buildScoreGridData(context, [group], []);
-    expect(grid.metaRows.map(row => row.label)).toEqual(["Par (1)", "Course Handicap (1)", "Par (2)", "Course Handicap (2)"]);
+    expect(grid.metaRows.map(row => row.label)).toEqual(["White · Men — Par", "White · Men — Stroke Index", "White · Women — Par", "White · Women — Stroke Index"]);
     expect(grid.metaRows[0].total).toBe(72);
     expect(grid.metaRows[2].total).toBe(73);
     expect(grid.metaRows[3].values[0]).toBe(18);
     expect(grid.sections[0].players.map(player => player.holeProfileLabel)).toEqual([
-      "White · Men · Profile 1", "White · Women · Profile 2", "White · Men · Profile 1",
+      "White · Men", "White · Women", "White · Men",
     ]);
     expect(grid.sections[0].aggregate.total).toBe(144);
     render(<ScoreGrid data={grid} />);
-    expect(screen.getByText("White · Women · Profile 2")).toBeInTheDocument();
-    expect(screen.getByText("Par (2)")).toBeInTheDocument();
+    expect(screen.getByText("White · Women", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("White · Women — Par", { exact: true })).toBeInTheDocument();
     const homogeneous = buildScoreGridData(context, [{ ...group, players: [players[0], players[2]] }], []);
-    expect(homogeneous.metaRows.map(row => row.label)).toEqual(["Par", "Course Handicap"]);
+    expect(homogeneous.metaRows.map(row => row.label)).toEqual(["Par", "Stroke Index"]);
     expect(homogeneous.sections[0].players[0].holeProfileLabel).toBeUndefined();
+    const distinctTees = buildScoreGridData(context, [{ ...group, players: [
+      { ...players[0], detail: { ...players[0].detail, teeName: "Redtail Hawk", currentTeeName: "Redtail Hawk" } },
+      { ...players[1], gender: "M", detail: { ...players[1].detail, teeName: "Redtail Hawk", currentTeeName: "White Egret" } },
+    ] }], []);
+    expect(distinctTees.metaRows.map(row => row.label)).toEqual([
+      "Redtail Hawk — Par", "Redtail Hawk — Stroke Index", "White Egret — Par", "White Egret — Stroke Index",
+    ]);
+    expect(distinctTees.sections[0].players.map(player => player.holeProfileLabel)).toEqual(["Redtail Hawk", "White Egret"]);
   });
 });

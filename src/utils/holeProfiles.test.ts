@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeHoleProfiles, sumKnownPars } from "./holeProfiles";
+import { buildNamedHoleProfiles, summarizeHoleProfiles, sumKnownPars } from "./holeProfiles";
 
 const holes = Array.from({ length: 18 }, (_, i) => i + 1);
 const mens = holes.map(holeNumber => ({ holeNumber, par: 4, handicap: holeNumber }));
@@ -38,5 +38,23 @@ describe("round hole profiles", () => {
     expect(result.varyingPar).toBe(false);
     expect(result.common.every(h => h.par === null && h.handicap === null)).toBe(true);
     expect(sumKnownPars(result.common)).toBe(0);
+  });
+});
+
+describe("named tee profiles", () => {
+  it("distinguishes different frozen hole data without mixing up golfers with the same tee name", () => {
+    const result = buildNamedHoleProfiles(holes, [
+      { scorecardId: 1, teeName: "White", gender: "M", holes: mens },
+      { scorecardId: 2, teeName: "White", gender: "F", holes: womens },
+      { scorecardId: 3, teeName: "White", gender: "M", holes: mens },
+      { scorecardId: 4, teeName: "White", gender: "M", holes: [] },
+      { scorecardId: 5, teeName: "Red", gender: "M", holes: mens },
+    ]);
+    expect(result.profiles.map(p => p.label)).toEqual([
+      "White · Men · Profile 1", "White · Women", "White · Men · Profile 2", "Red",
+    ]);
+    expect(result.labelsByScorecard.get(3)).toBe(result.labelsByScorecard.get(1));
+    expect(result.labelsByScorecard.get(4)).not.toBe(result.labelsByScorecard.get(1));
+    expect(result.profiles[2].profile.every(h => h.par == null && h.handicap == null)).toBe(true);
   });
 });

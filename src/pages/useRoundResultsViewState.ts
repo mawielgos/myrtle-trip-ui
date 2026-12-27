@@ -211,6 +211,9 @@ export function useRoundResultsViewState({
   );
 
   const teeSummary = getTeeSummary(status);
+  const multipleTees = new Set(scorecards
+    .filter(card => card.participationStatus !== "NO_SHOW")
+    .map(card => scorecardDetails[card.scorecardId]?.roundTeeId ?? card.roundTeeId ?? null)).size > 1;
 
   const scoreGridData = useMemo(() => {
     if (!results || !isScoreGridFormat(effectiveScoreGridFormat)) {
@@ -225,7 +228,7 @@ export function useRoundResultsViewState({
       subtitleParts.push(status.courseName);
     }
     if (teeSummary) {
-      subtitleParts.push(mixedHoleProfiles ? `Default tee: ${teeSummary}` : teeSummary);
+      subtitleParts.push((mixedHoleProfiles || multipleTees) ? `Default tee: ${teeSummary}` : teeSummary);
     }
 
     return buildScoreGridData(
@@ -238,7 +241,7 @@ export function useRoundResultsViewState({
       results.teams,
       subtitleParts.join(" — "),
     );
-  }, [results, effectiveScoreGridFormat, status, teeSummary, holes, holeMeta, validationGroups, mixedHoleProfiles]);
+  }, [results, effectiveScoreGridFormat, status, teeSummary, holes, holeMeta, validationGroups, mixedHoleProfiles, multipleTees]);
 
   const showUnsupportedScoreGridMessage = Boolean(
     results &&
