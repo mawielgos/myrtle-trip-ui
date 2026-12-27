@@ -420,6 +420,10 @@ export function buildTeePayload(form: TeeForm, holes: HoleForm[], teeBuildMode: 
     throw new Error("Women's course rating and slope are required when Women's Tee Data is checked.");
   }
 
+  if ((hasMenData && !Number.isInteger(slope)) || (hasWomenData && !Number.isInteger(womenSlope))) {
+    throw new Error("Slope must be a whole number.");
+  }
+
   if (hasMenData && (calculatedMenParTotal == null || calculatedMenParTotal <= 0)) {
     throw new Error("Men's par must be defined in the scorecard when Men's Tee Data is checked.");
   }

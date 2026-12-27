@@ -75,7 +75,7 @@ async function loadPage() {
 }
 
 function prizeInputs(container: HTMLElement): HTMLInputElement[] {
-  return [...container.querySelectorAll('input[type="number"]')];
+  return [...container.querySelectorAll('input[inputmode="numeric"], input[inputmode="decimal"]')];
 }
 
 describe("Trip prize setup page characterization (before extraction)", () => {

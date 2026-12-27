@@ -93,7 +93,7 @@ describe("Trip create/edit page characterization (before extraction)", () => {
     expect(mocks.getPlayers).toHaveBeenCalledTimes(1);
     expect(mocks.getTrip).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Event Name")).toHaveValue("");
-    expect(screen.getByLabelText("Number of Rounds")).toHaveValue(1);
+    expect(screen.getByLabelText("Number of Rounds")).toHaveValue("1");
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText("Alex")).toBeInTheDocument();
@@ -103,9 +103,9 @@ describe("Trip create/edit page characterization (before extraction)", () => {
   it("loads existing event configuration and excludes inactive roster entries", async () => {
     await loadEdit();
     expect(mocks.getTrip).toHaveBeenCalledWith(7);
-    expect(screen.getByLabelText("Event Year")).toHaveValue(2026);
-    expect(screen.getByLabelText("Entry Fee")).toHaveValue(150);
-    expect(screen.getByLabelText("Number of Rounds")).toHaveValue(3);
+    expect(screen.getByLabelText("Event Year")).toHaveValue("2026");
+    expect(screen.getByLabelText("Entry Fee")).toHaveValue("150");
+    expect(screen.getByLabelText("Number of Rounds")).toHaveValue("3");
     expect(screen.getByLabelText("Event Handicap Method")).toHaveValue("GHIN_HISTORY");
     expect(screen.getByText("Selected Players:").parentElement).toHaveTextContent("2");
     expect(screen.queryByText("Inactive")).not.toBeInTheDocument();
@@ -161,8 +161,8 @@ describe("Trip create/edit page characterization (before extraction)", () => {
   it("defaults to six DB scores and three counting scores and saves a custom policy", async () => {
     await loadCreate();
     enterRequiredFields();
-    expect(screen.getByLabelText("Most recent DB scores")).toHaveValue(6);
-    expect(screen.getByLabelText("Lowest differentials to use")).toHaveValue(3);
+    expect(screen.getByLabelText("Most recent DB scores")).toHaveValue("6");
+    expect(screen.getByLabelText("Lowest differentials to use")).toHaveValue("3");
     fireEvent.change(screen.getByLabelText("Most recent DB scores"), { target: { value: "8" } });
     fireEvent.change(screen.getByLabelText("Lowest differentials to use"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Event" }));
@@ -175,8 +175,8 @@ describe("Trip create/edit page characterization (before extraction)", () => {
     mocks.getTrip.mockResolvedValue({ ...trip, handicapMethod: "GHIN_PLUS_DB_SCORE_HISTORY",
       dbHistoryWindowSize: 8, dbHistoryCountingScores: 4, initialized: true });
     await loadEdit();
-    expect(screen.getByLabelText("Most recent DB scores")).toHaveValue(8);
-    expect(screen.getByLabelText("Lowest differentials to use")).toHaveValue(4);
+    expect(screen.getByLabelText("Most recent DB scores")).toHaveValue("8");
+    expect(screen.getByLabelText("Lowest differentials to use")).toHaveValue("4");
     expect(screen.getByLabelText("Most recent DB scores")).toBeDisabled();
   });
 

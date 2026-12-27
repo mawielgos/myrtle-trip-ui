@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import { buttonStyle, formInputStyle, labelStyle, sectionStyle } from "../styles/uiStyles";
 import type { useTripCreateController } from "./useTripCreateController";
 
@@ -27,9 +28,8 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
 
           <label style={labelStyle} htmlFor="tripYear">
             Event Year
-            <input
+            <NumericInput
               id="tripYear"
-              type="number"
               value={tripYear}
               onChange={(e) => setTripYear(e.target.value)}
               style={formInputStyle}
@@ -51,9 +51,8 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
 
           <label style={labelStyle} htmlFor="entryFee">
             Entry Fee
-            <input
+            <NumericInput
               id="entryFee"
-              type="number"
               value={entryFee}
               onChange={(e) => setEntryFee(e.target.value)}
               style={formInputStyle}
@@ -63,12 +62,8 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
 
           <label style={labelStyle} htmlFor="plannedRoundCount">
             Number of Rounds
-            <input
+            <NumericInput
               id="plannedRoundCount"
-              type="number"
-              min={1}
-              max={12}
-              step={1}
               value={plannedRoundCount}
               onChange={(e) => {
                 if (/^\d*$/.test(e.target.value)) {
@@ -160,14 +155,14 @@ export default function TripCreateDetailsForm({ controller }: { controller: Cont
                 <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
                   <label style={labelStyle} htmlFor="dbHistoryWindowSize">
                     Most recent DB scores
-                    <input id="dbHistoryWindowSize" type="number" min={1} max={100} step={1}
+                    <NumericInput id="dbHistoryWindowSize"
                       value={dbHistoryWindowSize} style={formInputStyle}
                       onChange={(e) => setDbHistoryWindowSize(e.target.value)}
                       disabled={loading || saving || initialized} />
                   </label>
                   <label style={labelStyle} htmlFor="dbHistoryCountingScores">
                     Lowest differentials to use
-                    <input id="dbHistoryCountingScores" type="number" min={1} max={Number(dbHistoryWindowSize) || 100} step={1}
+                    <NumericInput id="dbHistoryCountingScores"
                       value={dbHistoryCountingScores} style={formInputStyle}
                       onChange={(e) => setDbHistoryCountingScores(e.target.value)}
                       disabled={loading || saving || initialized} />

@@ -91,8 +91,8 @@ describe("Trip tournament setup page characterization (before extraction)", () =
 
   it("defaults the independent Low Net allowance to 100 and saves a different percentage", async () => {
     await loadPage();
-    const allowance = screen.getByRole("spinbutton", { name: "Low Net Handicap Allowance (%)" });
-    expect(allowance).toHaveValue(100);
+    const allowance = screen.getByRole("textbox", { name: "Low Net Handicap Allowance (%)" });
+    expect(allowance).toHaveValue("100");
     fireEvent.change(allowance, { target: { value: "80" } });
     save();
     await waitFor(() => expect(mocks.saveTripTournamentSetup).toHaveBeenCalledWith(7,
@@ -101,14 +101,14 @@ describe("Trip tournament setup page characterization (before extraction)", () =
 
   it("rejects an invalid allowance and locks it independently of other tournament fields", async () => {
     await loadPage();
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Low Net Handicap Allowance (%)" }), { target: { value: "101" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Low Net Handicap Allowance (%)" }), { target: { value: "101" } });
     save();
     expect(await screen.findByText(/Low Net handicap allowance must be a whole percentage/)).toBeInTheDocument();
     expect(mocks.saveTripTournamentSetup).not.toHaveBeenCalled();
     cleanup();
     mocks.getTripTournamentSetup.mockResolvedValue(setup({ allowanceReadOnly: true, lowNetHandicapPercent: 80 }));
     await loadPage();
-    expect(screen.getByRole("spinbutton", { name: "Low Net Handicap Allowance (%)" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Low Net Handicap Allowance (%)" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Tournament Name" })).not.toBeDisabled();
   });
 

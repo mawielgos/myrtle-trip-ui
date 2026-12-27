@@ -137,6 +137,22 @@ test("course master hole updates are atomic and active course and tee catalog fi
   await courseRow.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Course Info" })).toBeVisible();
   await expect(page.getByText("Course #", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const rating = page.locator("#courseRating");
+  const slope = page.locator("#slope");
+  await expect(rating).toHaveAttribute("type", "text");
+  await expect(rating).toHaveAttribute("inputmode", "decimal");
+  await expect(slope).toHaveAttribute("type", "text");
+  await expect(slope).toHaveAttribute("inputmode", "numeric");
+  await rating.fill("72.4");
+  await slope.fill("129");
+  await slope.fill("129.5");
+  await expect(slope).toHaveValue("129");
+  await slope.press("ArrowUp");
+  await expect(slope).toHaveValue("129");
+  await expect(rating).toHaveValue("72.4");
+  await expect(page.locator('input[type="number"]')).toHaveCount(0);
 });
 
 test.describe("Responsive master data", () => {

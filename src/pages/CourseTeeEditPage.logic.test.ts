@@ -142,6 +142,10 @@ describe("Course tee edit logic", () => {
       womenParTotal: 72,
     });
     expect(teePayload.yardageTotal).toBeGreaterThan(0);
+    expect(() => logic.buildTeePayload(
+      { ...logic.emptyForm(), teeName: "Blue", effectiveDate: "2026-01-01", courseRating: "72.1", slope: "130.5" },
+      holes, "REGULAR", true, false,
+    )).toThrow(/Slope must be a whole number/);
 
     const holePayload = logic.buildHolePayload(holes, true, true);
     expect(holePayload).toHaveLength(18);

@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import type { RefObject } from "react";
 import PageHeader from "../components/common/PageHeader";
 import ScorecardHoleGrid from "../components/course/ScorecardHoleGrid";
@@ -223,10 +224,10 @@ export default function CourseTeeEditBody({
                 <div style={teeCapabilityFieldsStyle}>
                   <label style={labelStyle} htmlFor="courseRating">
                     Course Rating
-                    <input
+                    <NumericInput
                       id="courseRating"
-                      type="number"
-                      step="0.1"
+                      decimal
+                      allowNegative={false}
                       style={formInputStyle}
                       value={form.courseRating}
                       onChange={(event) => updateField("courseRating", event.target.value)}
@@ -237,10 +238,9 @@ export default function CourseTeeEditBody({
 
                   <label style={labelStyle} htmlFor="slope">
                     Slope
-                    <input
+                    <NumericInput
                       id="slope"
-                      type="number"
-                      step="1"
+                      allowNegative={false}
                       style={formInputStyle}
                       value={form.slope}
                       onChange={(event) => updateField("slope", event.target.value)}
@@ -266,10 +266,10 @@ export default function CourseTeeEditBody({
                 <div style={teeCapabilityFieldsStyle}>
                   <label style={labelStyle} htmlFor="womenCourseRating">
                     Course Rating
-                    <input
+                    <NumericInput
                       id="womenCourseRating"
-                      type="number"
-                      step="0.1"
+                      decimal
+                      allowNegative={false}
                       style={formInputStyle}
                       value={form.womenCourseRating}
                       onChange={(event) => updateField("womenCourseRating", event.target.value)}
@@ -280,10 +280,9 @@ export default function CourseTeeEditBody({
 
                   <label style={labelStyle} htmlFor="womenSlope">
                     Slope
-                    <input
+                    <NumericInput
                       id="womenSlope"
-                      type="number"
-                      step="1"
+                      allowNegative={false}
                       style={formInputStyle}
                       value={form.womenSlope}
                       onChange={(event) => updateField("womenSlope", event.target.value)}

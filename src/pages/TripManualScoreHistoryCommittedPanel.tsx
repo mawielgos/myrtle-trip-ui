@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import { Fragment } from "react";
 import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import type { ManualScoreHistoryEntry } from "../types/manualScoreHistory";
@@ -194,13 +195,13 @@ export default function TripManualScoreHistoryCommittedPanel({
                           <tr key={entry.scoreHistoryEntryId}>
                             <td style={{ ...tdStyle, textAlign: "center" }}></td>
                             <td style={tdStyle}>{playerSelect(editRow.playerId, (value) => updateEditRow("playerId", value))}</td>
-                            <td style={tdStyle}><input type="number" style={{ ...gridInputStyle, width: "52px" }} value={editRow.postingOrder} onChange={(event) => updateEditRow("postingOrder", event.target.value)} /></td>
+                            <td style={tdStyle}><NumericInput style={{ ...gridInputStyle, width: "52px" }} value={editRow.postingOrder} onChange={(event) => updateEditRow("postingOrder", event.target.value)} /></td>
                             <td style={tdStyle}><input style={{ ...gridInputStyle, width: "100px" }} value={editRow.scoreDate} onChange={(event) => updateEditRow("scoreDate", event.target.value)} placeholder="MM/YY or full date" /></td>
                             <td style={tdStyle}><input style={{ ...gridInputStyle, width: "150px" }} value={editRow.courseName} onChange={(event) => updateEditRow("courseName", event.target.value)} placeholder="Optional" /></td>
-                            <td style={tdStyle}><input type="number" style={{ ...gridInputStyle, width: "62px" }} value={editRow.score} onChange={(event) => updateEditRow("score", event.target.value)} /></td>
-                            <td style={tdStyle}><input type="number" step="0.1" style={{ ...gridInputStyle, width: "62px" }} value={editRow.courseRating} onChange={(event) => updateEditRow("courseRating", event.target.value)} /></td>
-                            <td style={tdStyle}><input type="number" style={{ ...gridInputStyle, width: "58px" }} value={editRow.slope} onChange={(event) => updateEditRow("slope", event.target.value)} /></td>
-                            <td style={tdStyle}><input type="number" step="0.1" style={{ ...gridInputStyle, width: "62px" }} value={editRow.differential} onChange={(event) => updateEditRow("differential", event.target.value)} placeholder="Auto" /></td>
+                            <td style={tdStyle}><NumericInput style={{ ...gridInputStyle, width: "62px" }} value={editRow.score} onChange={(event) => updateEditRow("score", event.target.value)} /></td>
+                            <td style={tdStyle}><NumericInput decimal style={{ ...gridInputStyle, width: "62px" }} value={editRow.courseRating} onChange={(event) => updateEditRow("courseRating", event.target.value)} /></td>
+                            <td style={tdStyle}><NumericInput style={{ ...gridInputStyle, width: "58px" }} value={editRow.slope} onChange={(event) => updateEditRow("slope", event.target.value)} /></td>
+                            <td style={tdStyle}><NumericInput decimal style={{ ...gridInputStyle, width: "62px" }} value={editRow.differential} onChange={(event) => updateEditRow("differential", event.target.value)} placeholder="Auto" /></td>
                             <td style={tdStyle}>
                               <select style={{ ...gridSelectStyle, width: "64px" }} value={editRow.holesPlayed} onChange={(event) => updateEditRow("holesPlayed", event.target.value)}>
                                 {Array.from({ length: 10 }, (_, i) => 18 - i).map(count =>

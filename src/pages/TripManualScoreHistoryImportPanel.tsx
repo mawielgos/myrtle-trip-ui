@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import type { ChangeEvent } from "react";
 import type { TripPlayer } from "../types/trip";
 import type { ScoreRowForm } from "./tripManualScoreHistoryLogic";
@@ -160,9 +161,7 @@ export default function TripManualScoreHistoryImportPanel({
                   )}
                 </td>
                 <td style={tdStyle}>
-                  <input
-                    type="number"
-                    style={{ ...gridInputStyle, width: "40px" }}
+                  <NumericInput style={{ ...gridInputStyle, width: "40px" }}
                     value={row.postingOrder || String(index + 1)}
                     onChange={(event) => updateRow(row.rowKey, "postingOrder", event.target.value)}
                   />
@@ -184,34 +183,28 @@ export default function TripManualScoreHistoryImportPanel({
                   />
                 </td>
                 <td style={tdStyle}>
-                  <input
-                    type="number"
-                    style={{ ...gridInputStyle, width: "58px" }}
+                  <NumericInput style={{ ...gridInputStyle, width: "58px" }}
                     value={row.score}
                     onChange={(event) => updateRow(row.rowKey, "score", event.target.value)}
                   />
                 </td>
                 <td style={tdStyle}>
-                  <input
-                    type="number"
-                    step="0.1"
+                  <NumericInput
+                    decimal
                     style={{ ...gridInputStyle, width: "58px" }}
                     value={row.courseRating}
                     onChange={(event) => updateRow(row.rowKey, "courseRating", event.target.value)}
                   />
                 </td>
                 <td style={tdStyle}>
-                  <input
-                    type="number"
-                    style={{ ...gridInputStyle, width: "58px" }}
+                  <NumericInput style={{ ...gridInputStyle, width: "58px" }}
                     value={row.slope}
                     onChange={(event) => updateRow(row.rowKey, "slope", event.target.value)}
                   />
                 </td>
                 <td style={tdStyle}>
-                  <input
-                    type="number"
-                    step="0.1"
+                  <NumericInput
+                    decimal
                     style={{ ...gridInputStyle, width: "58px" }}
                     value={row.differential}
                     onChange={(event) => updateRow(row.rowKey, "differential", event.target.value)}

@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import type { useTripRoundPlanningPageData } from "./useTripRoundPlanningPageData";
 import type { useTripRoundPlanningCommands } from "./useTripRoundPlanningCommands";
 import type { useTripRoundPlanningInteractions } from "./useTripRoundPlanningInteractions";
@@ -504,9 +505,8 @@ export default function TripRoundPlanningBody({
                             {event.eventType !== "TEAM_SCRAMBLE" && event.eventType !== "INDIVIDUAL_LOW_GROSS" && (
                               <label style={{ display: "grid", gap: "5px", fontWeight: 700, fontSize: "13px" }}>
                                 Handicap Allowance (%)
-                                <input
-                                  aria-label={`${defaultEventName(event.eventType, event.teamSize)} Handicap Allowance (%)`}
-                                  type="number" min={0} max={100} step={1}
+                                <NumericInput aria-label={`${defaultEventName(event.eventType, event.teamSize)} Handicap Allowance (%)`}
+                                  allowNegative={false}
                                   value={event.handicapPercent ?? ""}
                                   placeholder="100"
                                   onChange={(e) => updateRoundEvent(currentRoundKey, eventIndex, {

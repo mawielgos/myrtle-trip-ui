@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import { formInputStyle, sectionStyle } from "../styles/uiStyles";
 import type { useTripTournamentSetupController } from "./useTripTournamentSetupController";
 
@@ -66,7 +67,7 @@ export default function TournamentBasicsSection({ draft, isReadOnly, allowanceRe
               </label>
               <label style={{ gridColumn: "2", display: "grid", gap: "6px", fontWeight: 700 }}>
                 Low Net Handicap Allowance (%)
-                <input type="number" aria-label="Low Net Handicap Allowance (%)" min={0} max={100} step={1}
+                <NumericInput aria-label="Low Net Handicap Allowance (%)"
                   value={draft.lowNetHandicapPercent}
                   onChange={(e) => updateDraft({ lowNetHandicapPercent: e.target.value })}
                   style={{ ...formInputStyle, maxWidth: "130px" }}

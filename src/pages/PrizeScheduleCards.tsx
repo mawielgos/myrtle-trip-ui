@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import { type FocusEvent, type MouseEvent } from "react";
 import { inputStyle, sectionStyle } from "../styles/uiStyles";
 import { formatMoneyAmount } from "../utils/moneyFormat";
@@ -82,10 +83,7 @@ export default function PrizeScheduleCards({ schedules, amountInputs, placesPaid
 
                 <div>
                   <label style={prizeFieldLabelStyle}>Places</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={50}
+                  <NumericInput
                     value={placesPaidInputs[schedule.gameKey] ?? ""}
                     onChange={(event) =>
                       updatePlacesPaid(scheduleIndex, event.target.value)
@@ -153,10 +151,8 @@ export default function PrizeScheduleCards({ schedules, amountInputs, placesPaid
                           <div style={{ fontWeight: 700 }}>
                             {payout.finishingPlace}
                           </div>
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
+                          <NumericInput
+                            decimal
                             value={amountInputs[key] ?? ""}
                             onChange={(event) =>
                               updatePayoutAmount(

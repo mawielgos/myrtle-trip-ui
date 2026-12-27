@@ -1,3 +1,4 @@
+import NumericInput from "../common/NumericInput";
 import type { CSSProperties } from "react";
 import { buttonStyle, strongBorderColor, subtleBorderColor } from "../../styles/uiStyles";
 
@@ -325,10 +326,9 @@ function ScorecardNineGrid({
 
                 return (
                   <td key={inputId} style={cellStyle}>
-                    <input
+                    <NumericInput
                       id={inputId}
-                      type="text"
-                      inputMode="numeric"
+                      allowNegative={false}
                       style={inputStyle}
                       value={getFieldValue(hole, row.field)}
                       onChange={(event) => onHoleChange(absoluteIndex, row.field, event.target.value)}

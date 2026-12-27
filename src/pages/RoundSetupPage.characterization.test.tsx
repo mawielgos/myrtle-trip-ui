@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import RoundSetupPage from "./RoundSetupPage";
+import { validateRoundSetup } from "./roundSetupLogic";
 
 const mocks = vi.hoisted(() => ({
   tripId: "7" as string | undefined,
@@ -104,18 +105,23 @@ describe("Round setup page characterization (before extraction)", () => {
   it("forces zero handicap percent for scramble and restores 100 for another format", async () => {
     await loadPage();
     fireEvent.change(screen.getByRole("combobox", { name: "Format" }), { target: { value: "TEAM_SCRAMBLE" } });
-    await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Handicap Percent" })).toHaveValue(0));
-    expect(screen.getByRole("spinbutton", { name: "Handicap Percent" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Handicap Percent" })).toHaveValue("0"));
+    expect(screen.getByRole("textbox", { name: "Handicap Percent" })).toBeDisabled();
     fireEvent.change(screen.getByRole("combobox", { name: "Format" }), { target: { value: "STROKE_PLAY" } });
-    await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Handicap Percent" })).toHaveValue(100));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Handicap Percent" })).toHaveValue("100"));
   });
 
   it("rejects a nonintegral handicap percentage", async () => {
     await loadPage();
     await chooseCourse();
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Handicap Percent" }), { target: { value: "75.5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Start Round" }));
-    expect(await screen.findByText("Handicap percent must be a whole number.")).toBeInTheDocument();
+    const percent = screen.getByRole("textbox", { name: "Handicap Percent" });
+    fireEvent.change(percent, { target: { value: "75" } });
+    fireEvent.change(percent, { target: { value: "75.5" } });
+    expect(percent).toHaveValue("75");
+    expect(validateRoundSetup({
+      selectedTripId: "7", selectedCourseId: "3", selectedDefaultCourseTeeId: "21",
+      roundDate: "2026-11-12", format: "STROKE_PLAY", handicapPercent: "75.5",
+    })).toBe("Handicap percent must be a whole number.");
     expect(mocks.startRound).not.toHaveBeenCalled();
   });
 
@@ -124,7 +130,7 @@ describe("Round setup page characterization (before extraction)", () => {
     await chooseCourse();
     fireEvent.change(document.querySelector<HTMLInputElement>("#roundDate")!, { target: { value: "2026-11-12" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Format" }), { target: { value: "STROKE_PLAY" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Handicap Percent" }), { target: { value: "80" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Handicap Percent" }), { target: { value: "80" } });
     fireEvent.click(screen.getByRole("button", { name: "Start Round" }));
     await waitFor(() => expect(mocks.startRound).toHaveBeenCalledWith({
       tripId: 7, courseId: 3, defaultCourseTeeId: 21,

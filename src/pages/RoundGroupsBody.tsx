@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import { useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { buttonStyle, primaryButtonStyle } from "../styles/uiStyles";
 import type { useRoundGroupsPageData } from "./useRoundGroupsPageData";
@@ -273,11 +274,11 @@ export default function RoundGroupsBody({
               <input type="time" value={teeTimeStart} onChange={event => setTeeTimeStart(event.target.value)} disabled={editingDisabled} />
             </label>
             <label>Interval (min)
-              <input type="number" min="1" className="gem-small-number" value={teeTimeIntervalMinutes}
+              <NumericInput className="gem-small-number" value={teeTimeIntervalMinutes}
                 onChange={event => setTeeTimeIntervalMinutes(event.target.value)} disabled={editingDisabled} />
             </label>
             <label>Groups off #10
-              <input type="number" min="0" max={groups.length} className="gem-small-number" value={groupsStartingOnTen}
+              <NumericInput className="gem-small-number" value={groupsStartingOnTen}
                 onChange={event => setGroupsStartingOnTen(event.target.value)} disabled={editingDisabled} />
             </label>
             {!readOnly && <button type="button" style={buttonStyle} disabled={editingDisabled} onClick={generateTeeTimes}>Generate Tee Times</button>}

@@ -1,3 +1,4 @@
+import NumericInput from "../components/common/NumericInput";
 import type { RoundFormat } from "../types/round";
 import {
   buttonStyle, formInputStyle, formSelectStyle, gridStyle, labelStyle,
@@ -103,12 +104,8 @@ export default function RoundSetupForm({ controller }: { controller: RoundSetupC
 
               <label style={labelStyle} htmlFor="handicapPercent">
                 Handicap Percent
-                <input
+                <NumericInput
                   id="handicapPercent"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={1}
                   value={handicapPercent}
                   onChange={(e) => setHandicapPercent(e.target.value)}
                   style={formInputStyle}
