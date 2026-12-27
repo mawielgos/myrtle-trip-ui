@@ -98,12 +98,19 @@ export function getHandicapStrokesForHole(
 ): number {
   const normalizedHandicap = Number(handicap ?? 0);
   const normalizedStrokeIndex = Number(strokeIndex ?? 0);
-  if (normalizedHandicap <= 0 || normalizedStrokeIndex <= 0) {
+  if (!Number.isInteger(normalizedHandicap) || !Number.isInteger(normalizedStrokeIndex)
+      || normalizedStrokeIndex < 1 || normalizedStrokeIndex > 18) {
     return 0;
   }
 
-  const base = Math.floor(normalizedHandicap / 18);
-  const remainder = normalizedHandicap % 18;
+  const magnitude = Math.abs(normalizedHandicap);
+  const base = Math.floor(magnitude / 18);
+  const remainder = magnitude % 18;
+  // A plus handicap gives strokes back on the highest stroke indexes.
+  if (normalizedHandicap < 0) {
+    const returned = base + (normalizedStrokeIndex > 18 - remainder ? 1 : 0);
+    return returned === 0 ? 0 : -returned;
+  }
   return base + (normalizedStrokeIndex <= remainder ? 1 : 0);
 }
 

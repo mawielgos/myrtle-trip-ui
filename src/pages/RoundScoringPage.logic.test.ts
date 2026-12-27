@@ -83,6 +83,21 @@ describe("RoundScoringPage scoring logic", () => {
     expect(formatPostingAdjustedScore(withdrawn)).toBe("");
   });
 
+  it("uses signed Course Handicap rather than reduced Playing Handicap for posting caps", () => {
+    for (let handicap = -54; handicap <= 54; handicap++) {
+      const allocated = Array.from({ length: 18 }, (_, i) => getHandicapStrokesForHole(handicap, i + 1));
+      expect(allocated.reduce((sum, strokes) => sum + strokes, 0)).toBe(handicap);
+    }
+    expect(getHandicapStrokesForHole(-2, 16)).toBe(0);
+    expect(getHandicapStrokesForHole(-2, 17)).toBe(-1);
+    expect(getHandicapStrokesForHole(-2, 18)).toBe(-1);
+    expect(getHandicapStrokesForHole(-20, 17)).toBe(-2);
+    expect(getHandicapStrokesForHole(-20, 1)).toBe(-1);
+    const row = scoreRow({ courseHandicap: -2, playingHandicap: -1,
+      holes: [...Array(16).fill("4"), "7", "7"] });
+    expect(formatPostingAdjustedScore(row)).toBe("74");
+  });
+
   it("filters and sorts tee choices using player gender and rating", () => {
     const tees: RoundTeeOption[] = [
       {

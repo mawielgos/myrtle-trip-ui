@@ -809,10 +809,18 @@ test("4-Man Scramble short team: require and persist the extra-shot rotation exc
   expect(await f.readiness()).toMatchObject({ teamsReady: true, groupsReady: true, readyForScoring: true });
   await ok(await request.delete(`${exceptionPath}/${exception.id}`));
   expect(await f.readiness()).toMatchObject({ teamsReady: false, readyForScoring: false });
-  await ok(await request.post(exceptionPath, { data }));
+  const restored = await (await ok(await request.post(exceptionPath, { data }))).json();
   expect(await f.readiness()).toMatchObject({ teamsReady: true, readyForScoring: true });
   await saveScramble(f, "TOTAL", [70, 69]);
   await finalize(f);
+  for (const rejected of [
+    await request.post(exceptionPath, { data: { ...data, id: restored.id, rotationPattern: "Changed after finalization" } }),
+    await request.post(exceptionPath, { data }),
+    await request.delete(`${exceptionPath}/${restored.id}`),
+  ]) {
+    expect(rejected.status(), await rejected.text()).toBe(409);
+  }
+  expect(await (await ok(await request.get(exceptionPath))).json()).toMatchObject({ exceptions: [restored] });
   await expectTeamResults(page, f, [scrambleResult(70, 2), scrambleResult(69, 1)]);
 });
 

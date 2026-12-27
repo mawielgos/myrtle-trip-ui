@@ -5,6 +5,7 @@ import type { RoundScorecardSummary, ScorecardDetail } from "../src/types/round"
 import type { RoundEventsResultResponse } from "../src/types/roundEvent";
 import type { PrizeRecalculationResponse, PrizeSchedule, TournamentStandings } from "../src/types/trip";
 import type { PublishedEvent } from "../src/api/participantPortalApi";
+import type { StrokesPerDayResponse } from "../src/types/strokes";
 
 test.beforeEach(async ({ request }) => {
   test.setTimeout(120_000);
@@ -34,6 +35,7 @@ async function setup(request: APIRequestContext, options: {
   indexes?: (number | null)[]; method?: Method; roundCount?: number; alternateTee?: boolean; rejectMissingIndex?: boolean;
   playerHandicapMethod?: string; dbHistoryWindowSize?: number; dbHistoryCountingScores?: number;
   genders?: ("M" | "F")[]; womenDefaultTee?: "shared" | "separate"; entryFee?: number;
+  scratch?: boolean; defaultRating?: number;
 } = {}) {
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const indexes = options.indexes ?? [10];
@@ -70,7 +72,7 @@ async function setup(request: APIRequestContext, options: {
     }));
     return teeId;
   }
-  const teeId = await createTee("E2E White", 72, options.womenDefaultTee === "shared");
+  const teeId = await createTee("E2E White", options.defaultRating ?? 72, options.womenDefaultTee === "shared");
   const womenTeeId = options.womenDefaultTee === "shared" ? teeId
     : options.womenDefaultTee === "separate" ? await createTee("E2E Red", 70, true) : undefined;
   const alternateTeeId = options.alternateTee ? await createTee("E2E Blue", 74) : undefined;
@@ -81,7 +83,7 @@ async function setup(request: APIRequestContext, options: {
   const tripData = {
     name: `Playwright Handicap ${token}`, tripYear: 2027, tripCode: `HCP_${token}`,
     entryFee: options.entryFee ?? 0, tripStartDate: "2027-09-01", tripEndDate: `2027-09-0${roundCount + 1}`,
-    plannedRoundCount: roundCount, handicapsEnabled: true, handicapMethod: method, playerIds,
+    plannedRoundCount: roundCount, handicapsEnabled: !options.scratch, handicapMethod: method, playerIds,
     frozenHandicapIndexesByPlayerId,
     dbHistoryWindowSize: options.dbHistoryWindowSize, dbHistoryCountingScores: options.dbHistoryCountingScores,
   };
@@ -228,6 +230,28 @@ test("20 handicap allocates two strokes on hardest holes and caps adjusted gross
   expect(await history()).toMatchObject([{ grossScore: 105, adjustedGrossScore: 98, differential: 26 }]);
 });
 
+test("scratch event has no tee rating adjustment on scorecards or Daily Handicaps", async ({ request, page }) => {
+  // Rating 74 and 72 par would otherwise add two strokes to a zero index.
+  const f = await setup(request, { indexes: [0], scratch: true, defaultRating: 74, alternateTee: true });
+  const [id] = await f.start();
+  const r = await assign(f, id);
+  const selected = await r.read();
+  expect(selected).toMatchObject({ courseHandicap: 0, playingHandicap: 0 });
+
+  const daily = await (await ok(await request.get(`${f.tripPath}/strokes-per-day`))).json() as StrokesPerDayResponse;
+  const day = daily.players.find(p => p.playerId === f.players[0].id)!.rounds[0];
+  expect(day).toMatchObject({ tripIndex: 0, selectedCourseHandicap: 0, selectedPlayingHandicap: 0, standardCourseHandicap: 0 });
+  expect(day.eligibleTeeOptions.length).toBeGreaterThan(1);
+  for (const option of day.eligibleTeeOptions) {
+    expect(option).toMatchObject({ courseHandicap: 0, playingHandicap: 0 });
+  }
+
+  await r.save(filled(4));
+  expect(await r.read()).toMatchObject({ courseHandicap: 0, playingHandicap: 0, grossScore: 72, netScore: 72 });
+  await r.finalize();
+  await showNetResult(page, f, r, 72, 72);
+});
+
 test("plus index gives strokes back on highest indexes, including adjusted-score caps", async ({ page, request }) => {
   const f = await setup(request, { indexes: [-2] });
   const [id] = await f.start();
@@ -239,6 +263,9 @@ test("plus index gives strokes back on highest indexes, including adjusted-score
   expect(card).toMatchObject({ tripIndex: -2, courseHandicap: -2, playingHandicap: -2, grossScore: 78, netScore: 80, adjustedGrossScore: 74 });
   expect(card.holes.map(h => h.netStrokes)).toEqual([...Array(16).fill(4), 8, 8]);
   expect(card.holes.map(h => h.adjustedStrokes)).toEqual([...Array(16).fill(4), 5, 5]);
+  await page.goto(`/rounds/${id}/scoring`);
+  await expect(page.locator(".scorecard-player-row").filter({ hasText: f.players[0].name })
+    .locator('td[data-label="Post"]')).toHaveText("74");
   await r.finalize();
   await showNetResult(page, f, r, 78, 80);
 });
