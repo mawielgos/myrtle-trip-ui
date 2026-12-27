@@ -1,9 +1,9 @@
 import { formInputStyle, sectionStyle } from "../styles/uiStyles";
 import type { useTripTournamentSetupController } from "./useTripTournamentSetupController";
 
-type Props = Pick<ReturnType<typeof useTripTournamentSetupController>, "draft" | "isReadOnly" | "saving" | "handleEnabledChange" | "updateDraft">;
+type Props = Pick<ReturnType<typeof useTripTournamentSetupController>, "draft" | "isReadOnly" | "allowanceReadOnly" | "saving" | "handleEnabledChange" | "updateDraft">;
 
-export default function TournamentBasicsSection({ draft, isReadOnly, saving, handleEnabledChange, updateDraft }: Props) {
+export default function TournamentBasicsSection({ draft, isReadOnly, allowanceReadOnly, saving, handleEnabledChange, updateDraft }: Props) {
   return (
       <div style={sectionStyle}>
         <h2 style={{ marginTop: 0 }}>Tournament Basics</h2>
@@ -63,6 +63,20 @@ export default function TournamentBasicsSection({ draft, isReadOnly, saving, han
                   style={formInputStyle}
                   disabled={isReadOnly || saving || !draft.enabled || !draft.lowNetEnabled}
                 />
+              </label>
+              <label style={{ gridColumn: "2", display: "grid", gap: "6px", fontWeight: 700 }}>
+                Low Net Handicap Allowance (%)
+                <input type="number" aria-label="Low Net Handicap Allowance (%)" min={0} max={100} step={1}
+                  value={draft.lowNetHandicapPercent}
+                  onChange={(e) => updateDraft({ lowNetHandicapPercent: e.target.value })}
+                  style={{ ...formInputStyle, maxWidth: "130px" }}
+                  disabled={isReadOnly || allowanceReadOnly || saving || !draft.enabled || !draft.lowNetEnabled}
+                />
+                <span style={{ fontWeight: 400, color: "#667085", fontSize: "12px" }}>
+                  {allowanceReadOnly
+                    ? "Locked after event start. Legacy rounds retain their saved handicaps."
+                    : "Independent of daily competition allowances; defaults to 100%."}
+                </span>
               </label>
             </div>
 

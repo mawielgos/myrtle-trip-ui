@@ -472,7 +472,7 @@ export default function TripRoundPlanningBody({
                           <div>
                             <div style={{ fontWeight: 800, fontSize: "14px" }}>Event Configuration</div>
                             <div style={{ color: "#667085", fontSize: "12px" }}>
-                              These are the scoring events configured for this round.
+                              Each net competition has its own allowance (default 100%).
                             </div>
                           </div>
                         </div>
@@ -501,6 +501,22 @@ export default function TripRoundPlanningBody({
                               />
                             </label>
 
+                            {event.eventType !== "TEAM_SCRAMBLE" && event.eventType !== "INDIVIDUAL_LOW_GROSS" && (
+                              <label style={{ display: "grid", gap: "5px", fontWeight: 700, fontSize: "13px" }}>
+                                Handicap Allowance (%)
+                                <input
+                                  aria-label={`${defaultEventName(event.eventType, event.teamSize)} Handicap Allowance (%)`}
+                                  type="number" min={0} max={100} step={1}
+                                  value={event.handicapPercent ?? ""}
+                                  placeholder="100"
+                                  onChange={(e) => updateRoundEvent(currentRoundKey, eventIndex, {
+                                    handicapPercent: e.target.value === "" ? null : Number(e.target.value),
+                                  })}
+                                  style={{ ...formInputStyle, width: "100%", boxSizing: "border-box" }}
+                                  disabled={isBusy || isReadOnly}
+                                />
+                              </label>
+                            )}
                             <div style={{ display: "grid", gap: "5px", fontSize: "12px", color: "#475467" }}>
                               <div style={{ fontWeight: 800, color: "#344054" }}>{defaultEventName(event.eventType, event.teamSize)}</div>
                               <div>{eventModeLabel(event.eventType)}</div>

@@ -51,6 +51,7 @@ export interface SaveRoundEventsRequest {
 }
 
 export interface IndividualEventResult {
+  playingHandicap?: number | null;
   playerId: number;
   playerName: string;
   grossTotal: number | null;
@@ -59,6 +60,7 @@ export interface IndividualEventResult {
 }
 
 export interface RoundEventResultResponse {
+  handicapPercent?: number | null;
   eventId: number | null;
   roundId: number;
   eventType: RoundEventType;

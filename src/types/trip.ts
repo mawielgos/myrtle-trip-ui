@@ -182,12 +182,15 @@ export interface TripTournamentSetup {
   lowNetEnabled?: boolean | null;
   lowGrossEnabled?: boolean | null;
   lowNetName?: string | null;
+  lowNetHandicapPercent?: number | null;
+  allowanceReadOnly?: boolean;
   lowGrossName?: string | null;
   readOnly: boolean;
   rounds: TripTournamentRound[];
 }
 
 export interface SaveTripTournamentSetupRequest {
+  lowNetHandicapPercent?: number | null;
   enabled: boolean;
   name: string;
   standingsLabel: string;
@@ -226,6 +229,7 @@ export interface TournamentStandings {
   standingsLabel?: string | null;
   competitionType?: string | null;
   competitionLabel?: string | null;
+  handicapPercent?: number | null;
   completedRounds: number;
   requiredRounds: number;
   leaderboardFinal: boolean;

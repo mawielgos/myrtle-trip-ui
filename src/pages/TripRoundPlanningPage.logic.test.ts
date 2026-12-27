@@ -131,6 +131,15 @@ describe("Trip round planning characterization", () => {
     expect(value[1].scrambleTeamSize).toBe(4);
   });
 
+  it("preserves the separate team and individual allowances in the round snapshot", () => {
+    const planned = round(1, { format: "TWO_MAN_LOW_NET", events: [
+      { eventType: "TEAM_TWO_MAN_LOW_NET", eventName: "Team Low Net", eventOrder: 1, teamSize: 2, handicapPercent: 90 },
+      { eventType: "INDIVIDUAL_LOW_NET", eventName: "Individual Low Net", eventOrder: 2, handicapPercent: 100 },
+    ] });
+    expect(JSON.parse(logic.snapshotRounds([planned]))[0].events.map((event: { handicapPercent: number }) =>
+      event.handicapPercent)).toEqual([90, 100]);
+  });
+
   it("chooses the requested expanded round when available and otherwise falls back to the first round", () => {
     const rounds = [round(1, { roundId: 101 }), round(2, { roundId: 202 })];
 

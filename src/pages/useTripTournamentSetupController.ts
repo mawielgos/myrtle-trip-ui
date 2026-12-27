@@ -20,6 +20,7 @@ export function useTripTournamentSetupController(numericTripId: number) {
     lowNetEnabled: true,
     lowGrossEnabled: false,
     lowNetName: DEFAULT_LOW_NET_NAME,
+    lowNetHandicapPercent: "100",
     lowGrossName: DEFAULT_LOW_GROSS_NAME,
     includedPlannedRoundIds: [],
   });
@@ -43,6 +44,7 @@ export function useTripTournamentSetupController(numericTripId: number) {
   const tournamentSetupAvailable = configuredRoundCount >= 2;
   const includedCount = draft.enabled ? draft.includedPlannedRoundIds.length : 0;
   const isReadOnly = setup?.readOnly === true;
+  const allowanceReadOnly = setup?.allowanceReadOnly === true || tripStatus !== "PLANNING";
   const currentSnapshot = useMemo(() => buildSnapshot(draft), [draft]);
   const hasChanges = !loading && !isReadOnly && initialSnapshot.length > 0 && currentSnapshot !== initialSnapshot;
   const confirmIfNeeded = useUnsavedChangesWarning(hasChanges && !saving);
@@ -188,7 +190,7 @@ export function useTripTournamentSetupController(numericTripId: number) {
 
   return {
     tripName, tripStatus, draft, sortedRounds, configuredRoundCount, includedCount,
-    isReadOnly, loading, saving, error, message, confirmIfNeeded,
+    isReadOnly, allowanceReadOnly, loading, saving, error, message, confirmIfNeeded,
     updateDraft, handleEnabledChange, toggleRound, selectAllConfiguredRounds,
     clearIncludedRounds, handleSave,
   };

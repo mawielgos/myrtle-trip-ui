@@ -21,7 +21,7 @@ export default function TripTournamentSetupPage() {
 
   const {
     tripName, tripStatus, draft, sortedRounds, configuredRoundCount, includedCount,
-    isReadOnly, loading, saving, error, message, confirmIfNeeded,
+    isReadOnly, allowanceReadOnly, loading, saving, error, message, confirmIfNeeded,
     updateDraft, handleEnabledChange, toggleRound, selectAllConfiguredRounds,
     clearIncludedRounds, handleSave,
   } = useTripTournamentSetupController(numericTripId);
@@ -76,7 +76,7 @@ export default function TripTournamentSetupPage() {
         </div>
       ) : null}
 
-      <TournamentBasicsSection draft={draft} isReadOnly={isReadOnly} saving={saving} handleEnabledChange={handleEnabledChange} updateDraft={updateDraft} />
+      <TournamentBasicsSection draft={draft} allowanceReadOnly={allowanceReadOnly} isReadOnly={isReadOnly} saving={saving} handleEnabledChange={handleEnabledChange} updateDraft={updateDraft} />
 
       <TournamentIncludedRoundsSection draft={draft} isReadOnly={isReadOnly} saving={saving} sortedRounds={sortedRounds} includedCount={includedCount} configuredRoundCount={configuredRoundCount} toggleRound={toggleRound} selectAllConfiguredRounds={selectAllConfiguredRounds} clearIncludedRounds={clearIncludedRounds} />
 

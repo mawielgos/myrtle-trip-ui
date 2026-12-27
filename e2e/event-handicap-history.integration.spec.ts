@@ -35,7 +35,7 @@ async function setup(request: APIRequestContext, options: {
   indexes?: (number | null)[]; method?: Method; roundCount?: number; alternateTee?: boolean; rejectMissingIndex?: boolean;
   playerHandicapMethod?: string; dbHistoryWindowSize?: number; dbHistoryCountingScores?: number;
   genders?: ("M" | "F")[]; womenDefaultTee?: "shared" | "separate"; entryFee?: number;
-  scratch?: boolean; defaultRating?: number;
+  scratch?: boolean; defaultRating?: number; separateAllowances?: boolean;
 } = {}) {
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const indexes = options.indexes ?? [10];
@@ -97,8 +97,11 @@ async function setup(request: APIRequestContext, options: {
   await ok(await request.put(`${tripPath}/planned-rounds`, { data: { rounds:
     Array.from({ length: roundCount }, (_, i) => ({
       roundNumber: i + 1, roundDate: `2027-09-0${i + 2}`, courseId, defaultTeeId: teeId, womenDefaultTeeId: womenTeeId,
-      format: "STROKE_PLAY", includeInFourDayStandings: false,
-      events: [{ eventType: "INDIVIDUAL_LOW_NET", eventName: "Low Net", eventOrder: 1, handicapPercent: 100 }],
+      format: options.separateAllowances ? "TWO_MAN_LOW_NET" : "STROKE_PLAY", includeInFourDayStandings: false,
+      events: options.separateAllowances ? [
+        { eventType: "TEAM_TWO_MAN_LOW_NET", eventName: "2-Man Low Net", eventOrder: 1, teamSize: 2, handicapPercent: 90 },
+        { eventType: "INDIVIDUAL_LOW_NET", eventName: "Low Net", eventOrder: 2, handicapPercent: 100 },
+      ] : [{ eventType: "INDIVIDUAL_LOW_NET", eventName: "Low Net", eventOrder: 1, handicapPercent: 100 }],
     })),
   } }));
   const historyPath = `${tripPath}/manual-score-history`;
@@ -127,7 +130,7 @@ async function setup(request: APIRequestContext, options: {
 }
 type Fixture = Awaited<ReturnType<typeof setup>>;
 
-async function assign(f: Fixture, roundId: number) {
+async function assign(f: Fixture, roundId: number, createTeams = false) {
   const path = `/api/rounds/${roundId}`;
   const rawCards = await (await ok(await f.request.get(`${path}/scorecards`))).json() as RoundScorecardSummary[];
   expect(rawCards).toHaveLength(f.players.length);
@@ -137,6 +140,17 @@ async function assign(f: Fixture, roundId: number) {
     expect(card!.scorecardId).toBeGreaterThan(0);
     return card!;
   });
+  if (createTeams) {
+    await ok(await f.request.put(`${path}/teams`, { data: {
+      teams: [cards.slice(0, 2), cards.slice(2)].map((members, teamIndex) => ({
+        teamNumber: teamIndex + 1, teamName: teamIndex === 0 ? "Team A" : "Team B",
+        players: members.map((card, playerIndex) => ({
+          playerId: card.playerId, scorecardId: card.scorecardId,
+          playerOrder: playerIndex + 1, roundTeeId: card.roundTeeId,
+        })),
+      })),
+    } }));
+  }
   await ok(await f.request.put(`${path}/groups`, { data: {
     assignments: cards.map((c, i) => ({
       playerId: c.playerId, scorecardId: c.scorecardId, roundTeeId: c.roundTeeId,
@@ -176,7 +190,7 @@ async function showNetResult(page: Page, f: Fixture, round: Round, gross: number
   const row = block.locator("tbody tr").filter({ hasText: f.players[playerIndex].name });
   await expect(row).toHaveCount(1);
   await expect(row.locator("td").nth(3)).toHaveText(String(gross));
-  await expect(row.locator("td").nth(4)).toHaveText(String(net));
+  await expect(row.locator("td").last()).toHaveText(String(net));
 }
 
 function historyInput(f: Fixture, grossScore: number, scoreDate: string, courseName: string, postingOrder: number) {
@@ -952,4 +966,91 @@ test("mixed tee tournament uses total strokes for net and gross ties, prizes and
     expect(standing.rows[0].toPar).toBe(standing.rows[1].toPar);
     expect(standing.rows[1].total).toBe(standing.rows[0].total! + 2);
   }
+});
+
+test("competition-specific allowances drive team, individual and tournament scores and prizes", async ({ request, page }) => {
+  const f = await setup(request, { indexes: [14.5, 0, 0, 0], roundCount: 2,
+    entryFee: 80, separateAllowances: true });
+  const planned = await (await ok(await request.get(`${f.tripPath}/planned-rounds`))).json() as { plannedRoundId: number }[];
+  const tournament = {
+    enabled: true, name: "Allowance Cup", standingsLabel: "Allowance Standings",
+    lowNetEnabled: true, lowGrossEnabled: false, lowNetName: "Cup Low Net",
+    lowNetHandicapPercent: 80, includedPlannedRoundIds: planned.map(r => r.plannedRoundId),
+  };
+  const saved = await (await ok(await request.put(`${f.tripPath}/tournament`, { data: tournament }))).json();
+  expect(saved).toMatchObject({ lowNetHandicapPercent: 80, allowanceReadOnly: false });
+  const prizePath = `${f.tripPath}/prizes`;
+  const schedules = await (await ok(await request.get(prizePath))).json() as PrizeSchedule[];
+  await ok(await request.put(prizePath, { data: { schedules: schedules.map(s => ({
+    gameKey: s.gameKey, gameName: s.gameName, resultScope: s.resultScope, payoutUnit: s.payoutUnit,
+    payouts: [{ finishingPlace: 1, amountPerPlayer: s.gameKey.includes("TEAM_TWO_MAN") ? 40 :
+      s.gameKey === "TOURNAMENT_LOW_NET" ? 100 : 30 }],
+  })) } }));
+  const [firstId, secondId] = await f.start();
+  const rejected = await request.put(`${f.tripPath}/tournament`, { data: { ...tournament, lowNetHandicapPercent: 85 } });
+  expect(rejected.ok()).toBeFalsy();
+  const locked = await (await ok(await request.get(`${f.tripPath}/tournament`))).json();
+  expect(locked).toMatchObject({ lowNetHandicapPercent: 80, allowanceReadOnly: true });
+
+  const firstScores = [...Array<number>(14).fill(5), ...Array<number>(4).fill(4)];
+  const first = await assign(f, firstId, true);
+  const second = await assign(f, secondId, true);
+  for (const r of [first, second]) {
+    await r.save(firstScores, filled(5), filled(4), filled(5));
+    expect(await r.read()).toMatchObject({ courseHandicap: 15, playingHandicap: 13, grossScore: 86, netScore: 73 });
+    await r.finalize();
+  }
+
+  const checkRound = async (r: Round, corrected: boolean) => {
+    const result = await (await ok(await request.get(`/api/round-events/round/${r.roundId}/results`))).json() as RoundEventsResultResponse;
+    const team = result.events.find(e => e.eventType === "TEAM_TWO_MAN_LOW_NET")!;
+    const side = result.events.find(e => e.eventType === "INDIVIDUAL_LOW_NET")!;
+    expect(team.handicapPercent).toBe(90);
+    expect(side.handicapPercent).toBe(100);
+    expect(team.teamResults.find(t => t.teamName === "Team A")).toMatchObject({
+      placement: corrected ? 1 : 2, totalNet: corrected ? 68 : 73,
+    });
+    expect(team.teamResults.find(t => t.teamName === "Team B")).toMatchObject({
+      placement: corrected ? 2 : 1, totalNet: 72,
+    });
+    expect(side.individualResults.find(p => p.playerId === f.players[0].id)).toMatchObject({
+      rank: 1, grossTotal: corrected ? 81 : 86, playingHandicap: 15, netTotal: corrected ? 66 : 71,
+    });
+  };
+
+  const check = async (corrected: boolean) => {
+    await checkRound(first, false);
+    await checkRound(second, corrected);
+    const standings = await (await ok(await request.get(`${f.tripPath}/tournament-standings?competition=LOW_NET`))).json() as TournamentStandings;
+    expect(standings).toMatchObject({ handicapPercent: 80, leaderboardFinal: true });
+    expect(standings.rows.find(p => p.playerId === f.players[0].id)).toMatchObject({
+      position: corrected ? 1 : 2, totalScore: corrected ? 143 : 148,
+      rounds: [{ roundNumber: 1, score: 74 }, { roundNumber: 2, score: corrected ? 69 : 74 }],
+    });
+    expect(standings.rows.find(p => p.playerId === f.players[2].id)).toMatchObject({ position: corrected ? 2 : 1, totalScore: 144 });
+    const prizes = await (await ok(await request.get(`${prizePath}/winnings`))).json() as PrizeRecalculationResponse;
+    expect(prizes.winnings.filter(w => w.gameKey === "TOURNAMENT_LOW_NET"))
+      .toMatchObject([{ playerId: f.players[corrected ? 0 : 2].id, amount: 100 }]);
+    for (const i of [1, 2]) {
+      expect(prizes.winnings.filter(w => w.gameKey === `ROUND_NUMBER_${i}_EVENT_INDIVIDUAL_LOW_NET`))
+        .toMatchObject([{ playerId: f.players[0].id, amount: 30 }]);
+      const recipients = prizes.winnings.filter(w => w.gameKey === `ROUND_NUMBER_${i}_EVENT_TEAM_TWO_MAN_LOW_NET`);
+      expect(recipients.map(w => w.playerId!).sort((a, b) => a - b))
+        .toEqual(f.players.slice(corrected && i === 2 ? 0 : 2, corrected && i === 2 ? 2 : 4).map(p => p.id).sort((a, b) => a - b));
+      expect(recipients.every(w => w.amount === 40)).toBeTruthy();
+    }
+  };
+  await check(false);
+  await showNetResult(page, f, second, 86, 71);
+  const amended = [...firstScores];
+  amended[13] = 1;
+  amended[14] = 3;
+  await second.correct({ playerCorrections: [{ playerId: f.players[0].id, holes: amended }] });
+  expect(await second.read()).toMatchObject({ grossScore: 81, playingHandicap: 13, netScore: 68 });
+  await check(true);
+  const settings = await (await ok(await request.post(`${f.tripPath}/participant-portal/publish`))).json();
+  const published = await (await ok(await request.get("/api/participant/event", {
+    headers: { "X-Event-Access-Token": settings.accessToken },
+  }))).json() as PublishedEvent;
+  expect(published.content?.standings[0].rows[0]).toMatchObject({ name: f.players[0].name, position: 1, total: 143 });
 });

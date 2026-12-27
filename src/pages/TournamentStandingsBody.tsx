@@ -375,6 +375,9 @@ return (
             <span>
               <strong>Status:</strong> {renderStatusText(standings)}
             </span>
+            {standings.handicapPercent != null && (
+              <span><strong>Handicap allowance:</strong> {standings.handicapPercent}%</span>
+            )}
             <span className="gem-tournament-printed-meta">
               <strong>Event:</strong> {standings.tripName}
             </span>

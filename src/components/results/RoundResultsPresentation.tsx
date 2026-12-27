@@ -489,7 +489,14 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                 key={`${event.eventId ?? event.eventType}-${event.eventOrder}`}
                 className="round-results-event-result-block"
               >
-                <h3 style={{ margin: "0 0 10px", fontSize: "17px" }}>{event.eventName}</h3>
+                <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+                  <h3 style={{ margin: 0, fontSize: "17px" }}>{event.eventName}</h3>
+                  {event.handicapPercent != null && (
+                    <span style={{ color: "#526675", fontSize: "13px", fontWeight: 500 }}>
+                      {event.handicapPercent}% handicap allowance
+                    </span>
+                  )}
+                </div>
 
                 {event.resultKind === "INDIVIDUAL" ? (
                   <div style={tableWrapStyle}>
@@ -499,7 +506,7 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                         <col style={{ width: "160px" }} />
                         <col />
                         <col style={{ width: "96px" }} />
-                        <col style={{ width: "96px" }} />
+                        {event.eventType === "INDIVIDUAL_LOW_NET" && <col style={{ width: "96px" }} />}
                         <col style={{ width: "96px" }} />
                       </colgroup>
                       <thead>
@@ -508,6 +515,9 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                           <th style={thStyle}>Player</th>
                           <th style={{ ...thStyle, textAlign: "center" }}>Event Total</th>
                           <th style={{ ...thStyle, textAlign: "center" }}>Gross</th>
+                          {event.eventType === "INDIVIDUAL_LOW_NET" && (
+                            <th style={{ ...thStyle, textAlign: "center" }}>PH</th>
+                          )}
                           <th style={{ ...thStyle, textAlign: "center" }}>Net</th>
                         </tr>
                       </thead>
@@ -518,6 +528,9 @@ export default function RoundResultsPresentation({ results, viewState }: RoundRe
                             <td style={standingsNameCellStyle}>{row.playerName}</td>
                             <td style={standingsNumberCellStyle}>{formatEventResultScore(event, row) ?? ""}</td>
                             <td style={standingsNumberCellStyle}>{row.grossTotal ?? ""}</td>
+                            {event.eventType === "INDIVIDUAL_LOW_NET" && (
+                              <td style={standingsNumberCellStyle}>{row.playingHandicap ?? ""}</td>
+                            )}
                             <td style={standingsNumberCellStyle}>{row.netTotal ?? ""}</td>
                           </tr>
                         ))}

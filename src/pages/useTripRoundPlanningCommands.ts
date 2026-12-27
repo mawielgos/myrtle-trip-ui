@@ -161,6 +161,13 @@ export function useTripRoundPlanningCommands({
         return `Round ${displayRoundNumber} must have at least one event.`;
       }
 
+      for (const event of normalizeEvents(round)) {
+        const percent = event.handicapPercent;
+        if (percent != null && (!Number.isInteger(percent) || percent < 0 || percent > 100)) {
+          return `Round ${displayRoundNumber}: handicap allowance must be a whole percentage from 0 to 100.`;
+        }
+      }
+
       if (round.courseId == null) {
         return `Round ${displayRoundNumber} must have a course.`;
       }
