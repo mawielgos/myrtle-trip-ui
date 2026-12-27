@@ -13,6 +13,7 @@ export type ScoreGridMetaRow = {
 export type ScoreGridPlayerRow = {
   key: string;
   playerName: string;
+  holeProfileLabel?: string;
   courseHandicap?: number | null;
   grossValues: Array<number | null | undefined>;
   netValues: Array<number | null | undefined>;
@@ -50,6 +51,7 @@ export type ScoreGridData = {
   subtitle?: string;
   holes: number[];
   metaRows: ScoreGridMetaRow[];
+  holeProfileNote?: string;
   sections: ScoreGridSection[];
 };
 

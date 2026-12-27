@@ -41,3 +41,35 @@ describe("Middle Man withdrawal score grid", () => {
     expect(screen.getByText("WD", { exact: true })).toBeInTheDocument();
   });
 });
+
+describe("mixed tee hole profiles", () => {
+  it("links each golfer to the frozen profile, including golfers sharing a tee name", () => {
+    const holes = Array.from({ length: 18 }, (_, i) => i + 1);
+    const players = ["M", "F", "M"].map((gender, i) => {
+      const summary = { playerId: i + 1, scorecardId: i + 1, playerName: "Golfer " + (i + 1),
+        teeName: "White", grossScore: 90, netScore: 80 };
+      return { summary, gender, detail: { ...summary, holes: holes.map(holeNumber => ({
+        holeNumber, par: gender === "F" && holeNumber === 18 ? 5 : 4,
+        handicap: gender === "F" ? 19 - holeNumber : holeNumber, strokes: 5, netStrokes: 4,
+      })) } };
+    });
+    const group: TeamValidationGroup = { teamId: 1, teamName: "Team 1", players, holeResults: [],
+      placement: 1, totalNet: 144 };
+    const context = { format: "MIDDLE_MAN", holes, holeMeta: players[0].detail.holes };
+    const grid = buildScoreGridData(context, [group], []);
+    expect(grid.metaRows.map(row => row.label)).toEqual(["Par (1)", "Course Handicap (1)", "Par (2)", "Course Handicap (2)"]);
+    expect(grid.metaRows[0].total).toBe(72);
+    expect(grid.metaRows[2].total).toBe(73);
+    expect(grid.metaRows[3].values[0]).toBe(18);
+    expect(grid.sections[0].players.map(player => player.holeProfileLabel)).toEqual([
+      "White · Men · Profile 1", "White · Women · Profile 2", "White · Men · Profile 1",
+    ]);
+    expect(grid.sections[0].aggregate.total).toBe(144);
+    render(<ScoreGrid data={grid} />);
+    expect(screen.getByText("White · Women · Profile 2")).toBeInTheDocument();
+    expect(screen.getByText("Par (2)")).toBeInTheDocument();
+    const homogeneous = buildScoreGridData(context, [{ ...group, players: [players[0], players[2]] }], []);
+    expect(homogeneous.metaRows.map(row => row.label)).toEqual(["Par", "Course Handicap"]);
+    expect(homogeneous.sections[0].players[0].holeProfileLabel).toBeUndefined();
+  });
+});

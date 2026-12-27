@@ -22,6 +22,7 @@ export type ScoreRow = {
   currentTeeName?: string | null;
   gender?: string | null;
   roundTeeId?: number | null;
+  savedRoundTeeId?: number | null;
   courseHandicap?: number | null;
   playingHandicap?: number | null;
   grossScore?: number | null;
@@ -267,6 +268,7 @@ export function buildRows(
           summary.roundTeeId ??
           statusPlayer?.roundTeeId ??
           defaultRoundTeeId,
+        savedRoundTeeId: detail?.roundTeeId ?? summary.roundTeeId ?? statusPlayer?.roundTeeId ?? defaultRoundTeeId,
         courseHandicap: detail?.courseHandicap ?? summary.courseHandicap,
         playingHandicap: detail?.playingHandicap ?? summary.playingHandicap,
         grossScore: detail?.grossScore ?? summary.grossScore,
@@ -288,6 +290,10 @@ export function buildRows(
       };
     })
     .sort(compareScoreRowsByGroupOrder);
+}
+
+export function hasPendingScoringTee(row: ScoreRow): boolean {
+  return row.savedRoundTeeId !== undefined && row.savedRoundTeeId !== row.roundTeeId;
 }
 
 export function normalizeGender(gender?: string | null): "M" | "F" {

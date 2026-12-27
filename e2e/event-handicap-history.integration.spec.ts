@@ -750,7 +750,7 @@ test("GHIN paste imports both views and replaces only the chosen golfer before s
 });
 
 for (const womenDefaultTee of ["shared", "separate"] as const) {
-  test(`mixed gender snapshots: ${womenDefaultTee} default tee freezes rating, hole par and stroke allocation`, async ({ request }) => {
+  test(`mixed gender snapshots: ${womenDefaultTee} default tee freezes rating, hole par and stroke allocation`, async ({ request, page }) => {
     const f = await setup(request, { indexes: [10, 10], genders: ["M", "F"], womenDefaultTee });
     const [id] = await f.start();
     const r = await assign(f, id);
@@ -776,7 +776,17 @@ for (const womenDefaultTee of ["shared", "separate"] as const) {
     expect(man.holes[17]).toMatchObject({ par: 4, handicap: 18, netStrokes: 9, adjustedStrokes: 6 });
     expect(woman.holes[0]).toMatchObject({ par: 4, handicap: 18, netStrokes: 9, adjustedStrokes: 6 });
     expect(woman.holes[17]).toMatchObject({ par: 5, handicap: 1, netStrokes: 8, adjustedStrokes: 8 });
+    await page.goto(`/rounds/${id}/scoring`);
+    await expect(page.getByText("Par and stroke index vary by golfer", { exact: false })).toBeVisible();
+    const manLast = page.getByRole("textbox", { name: `${f.players[0].name}, hole 18` }).locator("..");
+    const womanLast = page.getByRole("textbox", { name: `${f.players[1].name}, hole 18` }).locator("..");
+    await expect(manLast).toHaveAttribute("data-par", "4");
+    await expect(manLast).toHaveAttribute("data-hcp", "18");
+    await expect(womanLast).toHaveAttribute("data-par", "5");
+    await expect(womanLast).toHaveAttribute("data-hcp", "1");
     await r.finalize();
+    await page.goto(`/rounds/${id}/results`);
+    await expect(page.getByText("Varies by golfer", { exact: true })).toBeVisible();
     const prior = await f.priorScores();
     const history = async () => (await prior()).find(row => row.playerId === f.players[1].id);
     const original = await history();

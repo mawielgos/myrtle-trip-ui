@@ -93,6 +93,7 @@ export default function RoundResultsPageShell({
     frontNinePar,
     backNinePar,
     totalPar,
+    varyingPar,
     leader,
     eventSnapshotRows,
     teeSummary,
@@ -211,8 +212,8 @@ export default function RoundResultsPageShell({
           </div>
           <div style={summaryCardStyle}>
             <div style={summaryLabelStyle}>Par</div>
-            <div style={summaryValueStyle}>{totalPar > 0 ? totalPar : "—"}</div>
-            <div style={summarySubValueStyle}>{frontNinePar > 0 || backNinePar > 0 ? `Out ${frontNinePar} / In ${backNinePar}` : ""}</div>
+            <div style={summaryValueStyle}>{varyingPar ? "Varies by golfer" : totalPar > 0 ? totalPar : "—"}</div>
+            <div style={summarySubValueStyle}>{totalPar > 0 ? `Out ${frontNinePar} / In ${backNinePar}` : ""}</div>
           </div>
         </div>
       </section>

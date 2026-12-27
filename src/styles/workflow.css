@@ -192,3 +192,30 @@
   .gem-create-details-grid, .gem-create-date-range { grid-template-columns: minmax(0, 1fr); }
   .gem-create-date-range, .gem-create-handicap-method { grid-column: auto; }
 }
+
+/* Individual hole data is visible in the desktop grid only when needed. */
+.gem-hole-profile-note {
+  margin: 0 0 8px;
+  color: #526574;
+  font-size: 0.85rem;
+}
+.gem-player-hole-profile {
+  display: block;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #526574;
+  text-align: center;
+  padding: 2px 1px;
+}
+.gem-round-scoring.gem-scorecards .gem-player-hole-profile {
+  display: none;
+}
+
+.gem-round-scoring:not(.gem-scorecards) .scorecard-grid--mixed-profiles .scorecard-score-cell {
+  height: 49px;
+  min-width: 42px;
+}
+.gem-round-scoring:not(.gem-scorecards) .scorecard-grid--mixed-profiles .scorecard-score-input {
+  height: 30px !important;
+}

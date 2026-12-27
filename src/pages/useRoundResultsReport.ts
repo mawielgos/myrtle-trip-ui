@@ -145,6 +145,7 @@ export function useRoundResultsReport({
     frontNinePar,
     backNinePar,
     totalPar,
+    varyingPar,
     teamParTotal,
     leader,
     eventSnapshotRows,
@@ -205,7 +206,7 @@ export function useRoundResultsReport({
     } else {
       rows.push([getResultEntityPluralLabel(results.format), results.teams.length]);
     }
-    rows.push(["Par", totalPar > 0 ? totalPar : ""]);
+    rows.push(["Par", varyingPar ? "Varies by golfer" : totalPar > 0 ? totalPar : ""]);
     rows.push(["Out Par", frontNinePar > 0 ? frontNinePar : ""]);
     rows.push(["In Par", backNinePar > 0 ? backNinePar : ""]);
     rows.push([]);
@@ -308,6 +309,7 @@ export function useRoundResultsReport({
       const scoreHeader = ["Team / Player", "Row", ...scoreGridData.holes.map((hole) => String(hole)), "Out", "In", "Total", "Rank"];
       rows.push(scoreHeader);
 
+      if (scoreGridData.holeProfileNote) rows.push([scoreGridData.holeProfileNote]);
       scoreGridData.metaRows.forEach((metaRow) => {
         rows.push([
           metaRow.label,
@@ -326,7 +328,7 @@ export function useRoundResultsReport({
 
         section.players.forEach((player) => {
           rows.push([
-            player.playerName,
+            player.holeProfileLabel ? player.playerName + " — " + player.holeProfileLabel : player.playerName,
             "Gross",
             ...player.grossValues.map((value, index) => player.netParValues?.[index] != null ? "WD" : value),
             player.grossOut ?? "",

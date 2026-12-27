@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { summarizeHoleProfiles, sumKnownPars } from "../utils/holeProfiles";
 import type {
   HoleScoreDto,
   RoundGameResult,
@@ -101,13 +102,7 @@ export function useRoundResultsViewState({
   teamExceptions,
   tripRounds,
 }: UseRoundResultsViewStateArgs) {
-  const holes = useMemo(() => {
-    if (holeMeta.length > 0) {
-      return holeMeta.map((hole) => hole.holeNumber);
-    }
-
-    return Array.from({ length: 18 }, (_, index) => index + 1);
-  }, [holeMeta]);
+  const holes = useMemo(() => Array.from({ length: 18 }, (_, index) => index + 1), []);
 
   const validationGroups = useMemo<TeamValidationGroup[]>(() => {
     if (!results) {
@@ -126,6 +121,7 @@ export function useRoundResultsViewState({
           teamPlayers.push({
             summary,
             detail: scorecardDetails[summary.scorecardId] ?? null,
+            gender: status?.players?.find(player => player.playerId === summary.playerId)?.gender,
           });
         }
       }
@@ -158,6 +154,7 @@ export function useRoundResultsViewState({
             playerName: "Ghost Player",
           },
           detail: scorecardDetails[ghostSummary.scorecardId] ?? null,
+          gender: status?.players?.find(player => player.playerId === ghostSummary.playerId)?.gender,
         });
       }
 
@@ -174,33 +171,20 @@ export function useRoundResultsViewState({
     }
 
     return groups;
-  }, [results, scorecards, scorecardDetails, teamExceptions]);
+  }, [results, scorecards, scorecardDetails, teamExceptions, status]);
 
-  const frontNinePar = useMemo(() => {
-    let sum = 0;
-    for (let i = 0; i < holeMeta.length; i += 1) {
-      const hole = holeMeta[i];
-      if (hole.holeNumber >= 1 && hole.holeNumber <= 9) {
-        sum += hole.par ?? 0;
-      }
-    }
-    return sum;
-  }, [holeMeta]);
+  const { common: commonHoleMeta, varyingPar, mixed: mixedHoleProfiles } = useMemo(() => {
+    const sources = scorecards
+      .filter(card => card.participationStatus !== "NO_SHOW")
+      .map(card => scorecardDetails[card.scorecardId]?.holes ?? []);
+    return summarizeHoleProfiles(Array.from({ length: 18 }, (_, i) => i + 1),
+      sources.length > 0 ? sources : [holeMeta]);
+  }, [scorecards, scorecardDetails, holeMeta]);
 
-  const backNinePar = useMemo(() => {
-    let sum = 0;
-    for (let i = 0; i < holeMeta.length; i += 1) {
-      const hole = holeMeta[i];
-      if (hole.holeNumber >= 10 && hole.holeNumber <= 18) {
-        sum += hole.par ?? 0;
-      }
-    }
-    return sum;
-  }, [holeMeta]);
-
-  const totalPar = frontNinePar + backNinePar;
-
-  const holePars = useMemo(() => holeMeta.map((hole) => hole.par ?? 0), [holeMeta]);
+  const frontNinePar = sumKnownPars(commonHoleMeta.slice(0, 9));
+  const backNinePar = sumKnownPars(commonHoleMeta.slice(9, 18));
+  const totalPar = sumKnownPars(commonHoleMeta);
+  const holePars = useMemo(() => commonHoleMeta.map(hole => hole.par ?? 0), [commonHoleMeta]);
 
   const effectiveScoreGridFormat = useMemo(
     () => getEffectiveScoreGridFormat(results?.format, eventResults?.events ?? []),
@@ -208,11 +192,11 @@ export function useRoundResultsViewState({
   );
 
   const teamParTotal = useMemo(() => {
-    if (!results) {
+    if (!results || totalPar <= 0) {
       return 0;
     }
     return calculateTeamParTotal(effectiveScoreGridFormat ?? results.format, holePars);
-  }, [results, effectiveScoreGridFormat, holePars]);
+  }, [results, effectiveScoreGridFormat, holePars, totalPar]);
 
   const leader = useMemo(() => {
     if (!results || results.teams.length === 0) {
@@ -241,7 +225,7 @@ export function useRoundResultsViewState({
       subtitleParts.push(status.courseName);
     }
     if (teeSummary) {
-      subtitleParts.push(teeSummary);
+      subtitleParts.push(mixedHoleProfiles ? `Default tee: ${teeSummary}` : teeSummary);
     }
 
     return buildScoreGridData(
@@ -254,7 +238,7 @@ export function useRoundResultsViewState({
       results.teams,
       subtitleParts.join(" — "),
     );
-  }, [results, effectiveScoreGridFormat, status, teeSummary, holes, holeMeta, validationGroups]);
+  }, [results, effectiveScoreGridFormat, status, teeSummary, holes, holeMeta, validationGroups, mixedHoleProfiles]);
 
   const showUnsupportedScoreGridMessage = Boolean(
     results &&
@@ -330,6 +314,7 @@ export function useRoundResultsViewState({
     frontNinePar,
     backNinePar,
     totalPar,
+    varyingPar,
     effectiveScoreGridFormat,
     teamParTotal,
     leader,

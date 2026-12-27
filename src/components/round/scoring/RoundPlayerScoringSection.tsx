@@ -7,6 +7,7 @@ import {
   getFilledRequiredHoleCount,
   getRequiredHoleCount,
   getTeeDisplayForPlayer,
+  hasPendingScoringTee,
   isHoleOpenForRow,
   normalizeParticipationStatus,
   rowHasRequiredScores,
@@ -35,6 +36,7 @@ type HoleMeta = ScoreRow["holeMeta"][number];
 
 type Props = {
   rows: ScoreRow[];
+  mixedHoleProfiles?: boolean;
   headerHoles: HoleMeta[];
   frontNineParTotal: number;
   backNineParTotal: number;
@@ -97,7 +99,7 @@ function keepScoreInputValueSelected(event: React.MouseEvent<HTMLInputElement>):
 
 export default function RoundPlayerScoringSection(props: Props) {
   const {
-    rows, headerHoles, frontNineParTotal, backNineParTotal, totalParTotal,
+    rows, mixedHoleProfiles, headerHoles, frontNineParTotal, backNineParTotal, totalParTotal,
     teeOptions, defaultRoundTeeId, saving, finalizing, scoringReadOnly,
     setInputRef, updateTee, updateWithdrawalStatus, markRowWithdrawn,
     handlePlayerHoleChange, handleHoleKeyDown,
@@ -132,8 +134,10 @@ export default function RoundPlayerScoringSection(props: Props) {
 
   return (
 <section style={sectionStyle} className="gem-scoring-grid-panel">
+  {mixedHoleProfiles && <p className="gem-hole-profile-note">Par and stroke index vary by golfer or are unavailable. Each golfer’s hole data is shown with their scores (P = par, H = stroke index).</p>}
+  {rows.some(hasPendingScoringTee) && <p className="gem-hole-profile-note">Save tee changes to refresh the affected golfers’ hole data, handicaps and posting/net totals.</p>}
   <div className="scorecard-grid-wrap gem-scoring-scroll" style={scoringTableWrapStyle} role="region" aria-label="Player scores" tabIndex={0}>
-    <table className="scorecard-grid scorecard-grid--players" style={tableStyle}>
+    <table className={`scorecard-grid scorecard-grid--players${mixedHoleProfiles ? " scorecard-grid--mixed-profiles" : ""}`} style={tableStyle}>
       <thead>
         <tr className="scorecard-hole-header">
           <th
@@ -413,13 +417,14 @@ export default function RoundPlayerScoringSection(props: Props) {
           const rowStatus = normalizeParticipationStatus(
             row.participationStatus,
           );
-          const postingAdjustedScore = formatPostingAdjustedScore(row);
+          const pendingTee = hasPendingScoringTee(row);
+          const postingAdjustedScore = pendingTee ? "" : formatPostingAdjustedScore(row);
 
           const outTotal = sumHoleRange(row.holes, 0, 9);
           const inTotal = sumHoleRange(row.holes, 9, 18);
           const total = outTotal + inTotal;
           const totalDisplay = formatRoundTotal(row, total);
-          const netDisplay = formatNetTotal(row);
+          const netDisplay = pendingTee ? "" : formatNetTotal(row);
 
           const previousRow = rowIndex > 0 ? rows[rowIndex - 1] : null;
           const startsNewTeam =
@@ -555,11 +560,11 @@ export default function RoundPlayerScoringSection(props: Props) {
               >
                 {formatTripIndex(row.tripIndex)}
               </td>
-              <td className="scorecard-meta-cell" data-label="CH">{row.courseHandicap ?? ""}</td>
-              <td className="scorecard-meta-cell" data-label="PH">{row.playingHandicap ?? ""}</td>
+              <td className="scorecard-meta-cell" data-label="CH">{pendingTee ? "" : row.courseHandicap ?? ""}</td>
+              <td className="scorecard-meta-cell" data-label="PH">{pendingTee ? "" : row.playingHandicap ?? ""}</td>
 
               {row.holes.slice(0, 9).map((hole, index) => (
-                <td key={`front-${index}`} data-label={`Hole ${index + 1}`} data-par={row.holeMeta[index]?.par ?? undefined} data-hcp={row.holeMeta[index]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
+                <td key={`front-${index}`} data-label={`Hole ${index + 1}`} data-par={pendingTee ? undefined : row.holeMeta[index]?.par ?? undefined} data-hcp={pendingTee ? undefined : row.holeMeta[index]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
                   <input
                     ref={(element) =>
                       setInputRef(row.scorecardId, index, element)
@@ -601,6 +606,7 @@ export default function RoundPlayerScoringSection(props: Props) {
                         : holeInputStyle
                     }
                   />
+                  {mixedHoleProfiles && !pendingTee && <span className="gem-player-hole-profile">P{row.holeMeta[index]?.par ?? "–"} H{row.holeMeta[index]?.handicap ?? "–"}</span>}
                 </td>
               ))}
 
@@ -612,7 +618,7 @@ export default function RoundPlayerScoringSection(props: Props) {
               </td>
 
               {row.holes.slice(9, 18).map((hole, index) => (
-                <td key={`back-${index}`} data-label={`Hole ${index + 10}`} data-par={row.holeMeta[index + 9]?.par ?? undefined} data-hcp={row.holeMeta[index + 9]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
+                <td key={`back-${index}`} data-label={`Hole ${index + 10}`} data-par={pendingTee ? undefined : row.holeMeta[index + 9]?.par ?? undefined} data-hcp={pendingTee ? undefined : row.holeMeta[index + 9]?.handicap ?? undefined} className="scorecard-score-cell" style={holeCellStyle}>
                   <input
                     ref={(element) =>
                       setInputRef(row.scorecardId, index + 9, element)
@@ -661,6 +667,7 @@ export default function RoundPlayerScoringSection(props: Props) {
                         : holeInputStyle
                     }
                   />
+                  {mixedHoleProfiles && !pendingTee && <span className="gem-player-hole-profile">P{row.holeMeta[index + 9]?.par ?? "–"} H{row.holeMeta[index + 9]?.handicap ?? "–"}</span>}
                 </td>
               ))}
 

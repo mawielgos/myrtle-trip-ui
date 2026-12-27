@@ -128,4 +128,30 @@ describe("Round scoring presentation components", () => {
     expect(screen.getByRole("combobox")).toHaveValue("101");
     expect(screen.getByText("64")).toBeInTheDocument();
   });
+  it("shows individual hole metadata in the mixed scoring grid and hides stale data for an unsaved tee change", () => {
+    const row: ScoreRow = {
+      scorecardId: 11, playerId: 22, playerName: "Player One",
+      roundTeeId: 101, savedRoundTeeId: 101, courseHandicap: 9, playingHandicap: 8,
+      netScore: 64, holes: Array(18).fill("4"), holeMeta,
+    };
+    const other: ScoreRow = { ...row, scorecardId: 12, playerId: 23, playerName: "Player Two",
+      gender: "F", holeMeta: holeMeta.map(h => ({ ...h, par: h.holeNumber === 18 ? 5 : 4, handicap: 19 - h.holeNumber })) };
+    const props = {
+      headerHoles: holeMeta.map(h => ({ ...h, handicap: null, par: h.holeNumber === 18 ? null : 4 })),
+      mixedHoleProfiles: true, frontNineParTotal: 36, backNineParTotal: 0, totalParTotal: 0,
+      teeOptions: [], defaultRoundTeeId: 101, saving: false, finalizing: false, scoringReadOnly: false,
+      setInputRef: vi.fn(), updateTee: vi.fn(), updateWithdrawalStatus: vi.fn(),
+      markRowWithdrawn: vi.fn(), handlePlayerHoleChange: vi.fn(), handleHoleKeyDown: vi.fn(),
+    };
+    const { rerender } = render(<RoundPlayerScoringSection {...props} rows={[row, other]} />);
+    const lastHole = screen.getByRole("textbox", { name: "Player Two, hole 18" });
+    expect(lastHole.closest("td")).toHaveTextContent("P5 H1");
+    expect(lastHole.closest("td")).toHaveAttribute("data-par", "5");
+    rerender(<RoundPlayerScoringSection {...props} rows={[row, { ...other, roundTeeId: 102 }]} />);
+    expect(screen.getByText(/Save tee changes to refresh/)).toBeInTheDocument();
+    const pending = screen.getByRole("textbox", { name: "Player Two, hole 18" });
+    expect(pending).toHaveValue("4");
+    expect(pending.closest("td")).not.toHaveAttribute("data-par");
+    expect(pending.closest("tr")?.querySelector('[data-label="Net"]')).toBeEmptyDOMElement();
+  });
 });
