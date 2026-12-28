@@ -291,11 +291,12 @@ test("reject incomplete finalized corrections and persist valid score and partic
     const totals = [totalA, 78];
     const expected = [first, second].map((index, place) => ({
       playerId: playerIds[index], playerName: playerNames[index],
-      rank: place + 1, grossTotal: totals[index], netTotal: totals[index],
+      rank: place + 1, grossTotal: totals[index], netTotal: totals[index], playingHandicap: 0,
     }));
     expect(event.individualResults).toEqual(expected);
 
-    // Check the user-facing event standings as well as the API response.
+    // Check the user-facing low-net standings, including the competition PH column.
+    expect(event.eventType).toBe("INDIVIDUAL_LOW_NET");
     const eventTable = page.locator(".round-results-event-result-block").filter({
       has: page.getByRole("heading", { name: event.eventName, exact: true }),
     });
@@ -306,7 +307,7 @@ test("reject incomplete finalized corrections and persist valid score and partic
       const result = expected[place];
       await expect(resultRows.nth(place).locator("td")).toHaveText([
         String(result.rank), result.playerName, String(result.grossTotal),
-        String(result.grossTotal), String(result.netTotal),
+        String(result.grossTotal), String(result.playingHandicap), String(result.netTotal),
       ]);
     }
   };

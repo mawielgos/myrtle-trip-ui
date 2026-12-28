@@ -10,6 +10,8 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("remove and restore a round group assignment with persistence checks", async ({ page, request }) => {
+  // Full setup plus three persistence/reload checks and browser cleanup.
+  test.setTimeout(90_000);
   const token = randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase();
   const eventName = `Playwright Groups ${token}`;
   const courseName = `Playwright Course ${token}`;

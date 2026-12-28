@@ -265,7 +265,7 @@ test("complete and lock event, allow authorized corrections, and restore the loc
     const results = await response.json() as RoundEventsResultResponse;
     const event = results.events.find(item => item.resultKind === "INDIVIDUAL");
     expect(event?.individualResults).toEqual([{
-      playerId, playerName, rank: 1, grossTotal: total, netTotal: total,
+      playerId, playerName, rank: 1, grossTotal: total, netTotal: total, playingHandicap: 0,
     }]);
   };
   const readAudit = async () => {
