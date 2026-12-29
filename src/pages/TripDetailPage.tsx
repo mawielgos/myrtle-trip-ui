@@ -9,7 +9,7 @@ import { useTripDetailPageData } from "./useTripDetailPageData";
 import { useTripDetailCommands } from "./useTripDetailCommands";
 import { useTripDetailViewState } from "./useTripDetailViewState";
 
-export default function TripDetailPage() {
+export default function TripDetailPage({ secure = false }: { secure?: boolean } = {}) {
   const { tripId } = useParams();
   const navigate = useNavigate();
   const {
@@ -64,6 +64,7 @@ export default function TripDetailPage() {
 
   return (
     <TripDetailBody
+      secure={secure}
       trip={trip}
       players={players}
       prizeSchedules={prizeSchedules}

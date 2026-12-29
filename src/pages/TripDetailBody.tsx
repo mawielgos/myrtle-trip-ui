@@ -110,6 +110,7 @@ function PrizeSetupReminder({
 }
 
 function TripOverviewPanel({
+  secure,
   trip,
   activePlayerCount,
   playerCount,
@@ -135,6 +136,7 @@ function TripOverviewPanel({
   onExitCorrectionMode,
   onNavigate,
 }: {
+  secure?: boolean;
   trip: TripDetail;
   activePlayerCount: number;
   playerCount: number;
@@ -178,9 +180,9 @@ function TripOverviewPanel({
               Events
             </button>
 
-            <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/communications`)} disabled={pageBusy}>
+            {!secure && <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/communications`)} disabled={pageBusy}>
               Communications
-            </button>
+            </button>}
 
             {!isTripStarted(trip.status) ? (
               <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/edit`)} disabled={pageBusy}>
@@ -298,6 +300,7 @@ function TripOverviewPanel({
 }
 
 interface TripDetailBodyProps {
+  secure?: boolean;
   trip: TripDetail;
   players: TripPlayer[];
   prizeSchedules: PrizeSchedule[];
@@ -325,6 +328,7 @@ interface TripDetailBodyProps {
 }
 
 export default function TripDetailBody({
+  secure = false,
   trip,
   players,
   prizeSchedules,
@@ -376,6 +380,7 @@ export default function TripDetailBody({
       {initializingGhin ? <div style={busyOverlayStyle} aria-hidden="true" /> : null}
 
       <TripOverviewPanel
+        secure={secure}
         trip={trip}
         activePlayerCount={activePlayers.length}
         playerCount={players.length}

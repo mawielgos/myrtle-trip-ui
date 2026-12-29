@@ -60,7 +60,7 @@ export function useUnsavedChangesWarning(
       const href = anchor.getAttribute("href");
       if (
         !href ||
-        href.startsWith("#") ||
+        (href.startsWith("#") && !href.startsWith("#/")) ||
         href.startsWith("mailto:") ||
         href.startsWith("tel:") ||
         href.startsWith("javascript:")

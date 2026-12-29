@@ -34,37 +34,10 @@
 .gem-secure-group { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .gem-secure-group label { font-weight: 650; }
 .gem-secure-group select { max-width: 340px; min-height: 40px; }
-.gem-secure-list-options { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.gem-secure-list-options label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; min-height: 36px; }
-.gem-secure-event { margin-bottom: 0 !important; padding: 18px !important; }
-.gem-secure-events { display: grid; gap: 12px; }
-.gem-secure-event-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.gem-secure-event h2 { margin: 0; color: var(--gem-navy); font-size: 20px; }
-.gem-secure-event p { margin: 8px 0 16px; }
-.gem-secure-badges { display: flex; flex-wrap: wrap; gap: 6px; }
-.gem-secure-status {
-  border: 1px solid var(--gem-border);
-  background: #f7f9fa;
-  color: var(--gem-navy);
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-}
-.gem-secure-status.complete { background: #edf8f0; border-color: #b7d7c0; color: #1f6b2a; }
-.gem-secure-metrics {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0, 126px));
-  gap: 12px;
-  margin: 0;
-  padding-top: 13px;
-  border-top: 1px solid var(--gem-border);
-}
-.gem-secure-metrics dt { color: var(--gem-muted); font-size: 13px; }
-.gem-secure-metrics dd { margin: 4px 0 0; font-weight: 750; font-size: 20px; }
+
+.gem-secure-admin-header { padding-bottom: 12px; border-bottom: 1px solid var(--gem-border); margin-bottom: 16px; }
+.gem-secure-admin-header > div:first-child { display: grid; gap: 4px; }
 @media (max-width: 600px) {
-  .gem-secure-main { padding: 16px !important; }
-  .gem-secure-scope { padding: 9px 12px 0; }
   .gem-secure-account { width: 100%; }
   .gem-secure-user { width: 100%; }
   .gem-secure-account button { min-height: 42px !important; }

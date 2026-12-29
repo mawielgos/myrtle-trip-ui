@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import "./AppShell.css";
 import "../../styles/workflow.css";
@@ -10,7 +10,9 @@ const navigation = [
   { to: "/admin/players", label: "Player Master", short: "Players" },
 ];
 
-export default function AppShell() {
+export default function AppShell({ secureHeader, suppressBusiness = false }: {
+  secureHeader?: ReactNode; suppressBusiness?: boolean;
+} = {}) {
   const [appBusy, setAppBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try { return window.localStorage.getItem("gem.sidebarCollapsed") === "true"; }
@@ -74,7 +76,8 @@ export default function AppShell() {
         </nav>
       </aside>
       <main className="gem-main">
-        <Outlet />
+        {secureHeader && <div className="no-print app-shell-no-print" inert={appBusy}>{secureHeader}</div>}
+        {suppressBusiness ? <div role="status">Signing out...</div> : <Outlet /> }
       </main>
     </div>
   );

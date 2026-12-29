@@ -1,147 +1,74 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { TripListItem } from "../types/trip";
-import {
-  buttonStyle, primaryButtonStyle, sectionStyle, errorBoxStyle, selectStyle,
-} from "../styles/uiStyles";
-import {
-  getEvents, getLogoutToken, getPermissions, getSession, statusOf,
-} from "./secureDevApi";
+import { useEffect, useState } from "react";
+import { AppDialogProvider } from "../components/common/AppDialog";
+import AppRoutes from "../router/AppRoutes";
+import { buttonStyle, primaryButtonStyle, sectionStyle, selectStyle } from "../styles/uiStyles";
+import { getLogoutToken, getPermissions, getSession, statusOf } from "./secureDevApi";
 import type { GroupOption, LogoutToken, SecurePermissions, SecureSession } from "./secureDevApi";
+import type { SecureTransport } from "./secureTransport";
 
-type IdentityState = { session: SecureSession; logout: LogoutToken };
-type AuthState =
-  | { kind: "loading" }
-  | { kind: "signedOut" }
-  | { kind: "error" }
-  | ({ kind: "denied" | "unavailable" } & IdentityState)
-  | ({ kind: "ready"; permissions: SecurePermissions } & IdentityState);
+type Account = { session: SecureSession; logout: LogoutToken };
+type Ready = Account & { kind: "ready"; permissions: SecurePermissions; group?: GroupOption };
+type State = { kind: "loading" | "signedOut" | "error" } |
+  (Account & { kind: "denied" | "unavailable" }) | Ready;
 
 function SignInLink({ label = "Sign in" }: { label?: string }) {
-  // Browser navigation, not an AJAX call. Spring Security owns the entire
-  // OIDC code flow and redirects back to /secure/ after Cognito succeeds.
   return <a className="gem-secure-link" style={primaryButtonStyle} href="/oauth2/authorization/cognito">{label}</a>;
 }
-
-function LogoutForm({ token, onSubmit, disabled }: {
-  token: LogoutToken; onSubmit: () => void; disabled: boolean;
-}) {
-  // Native POST is intentional: the server invalidates its session and then
-  // redirects the browser to the fixed Cognito logout endpoint.
-  return (
-    <form method="post" action="/logout" onSubmit={onSubmit}>
-      <input type="hidden" name={token.parameterName} value={token.token} />
-      <button type="submit" style={buttonStyle} disabled={disabled}>{disabled ? "Signing out..." : "Sign out"}</button>
-    </form>
-  );
-}
-
 function Brand() {
-  return (
-    <div className="gem-brand">
-      <span className="gem-brand-mark" aria-hidden="true">GEM</span>
-      <strong><span>Golf Event</span><span>Manager</span></strong>
+  return <div className="gem-brand">
+    <span className="gem-brand-mark" aria-hidden="true">GEM</span>
+    <strong><span>Golf Event</span><span>Manager</span></strong>
+  </div>;
+}
+function GroupChooser({ groups, current, disabled }: { groups: GroupOption[]; current?: GroupOption; disabled: boolean }) {
+  const [selection, setSelection] = useState(current?.slug ?? "");
+  const valid = groups.find(group => group.slug === selection);
+  if (groups.length === 1 && current) return <strong>{current.displayName}</strong>;
+  if (!groups.length) return null;
+  return <div className="gem-secure-group">
+    <label htmlFor="gem-secure-group">Group</label>
+    <select id="gem-secure-group" style={selectStyle} value={selection}
+      disabled={disabled} onChange={event => setSelection(event.target.value)}>
+      <option value="">Select a group</option>
+      {groups.map(group => <option key={group.groupId} value={group.slug}>{group.displayName}</option>)}
+    </select>
+    {/* A real navigation, not a client-side router link. Pending work remains pinned
+        to the old group until the old document is destroyed. */}
+    {valid && valid.slug !== current?.slug && !disabled &&
+      <a style={buttonStyle} className="gem-secure-link" href={groupUrl(valid.slug)}>Open group</a>}
+  </div>;
+}
+export function groupUrl(slug: string) {
+  return "/secure/?group=" + encodeURIComponent(slug) + "#/trips";
+}
+
+function AccountHeader({ state, signingOut, beginLogout }: {
+  state: Ready | (Account & { kind: "denied" | "unavailable" });
+  signingOut: boolean; beginLogout: () => void;
+}) {
+  return <header className="gem-secure-heading gem-secure-admin-header">
+    <div>
+      <span className="gem-secure-muted">Secure DEV</span>
+      {state.kind === "ready" && <GroupChooser groups={state.permissions.authorizedGroups} current={state.group} disabled={signingOut} />}
     </div>
-  );
-}
-
-function dateLabel(date?: string | null) {
-  if (!date) return "";
-  const parsed = new Date(date + "T00:00:00");
-  return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString(undefined, {
-    month: "short", day: "numeric", year: "numeric",
-  });
-}
-
-function EventCard({ event }: { event: TripListItem }) {
-  const status = event.status === "COMPLETE" ? "Complete" :
-    event.status === "IN_PROGRESS" ? "In Progress" :
-      event.status === "PLANNING" || !event.status ? "Planning" : event.status;
-  const start = dateLabel(event.startDate);
-  const end = dateLabel(event.endDate);
-  const dates = start && end && start !== end ? start + " – " + end : start || end || String(event.tripYear);
-  return (
-    <article className="gem-secure-event" style={sectionStyle}>
-      <div className="gem-secure-event-heading">
-        <h2>{event.tripName}</h2>
-        <div className="gem-secure-badges">
-          <span className={event.status === "COMPLETE" ? "gem-secure-status complete" : "gem-secure-status"}>{status}</span>
-          {event.archived && <span className="gem-secure-status">Archived</span>}
-        </div>
+    <div className="gem-secure-account">
+      <div className="gem-secure-user">
+        <strong>{state.session.verifiedEmail ?? "Signed in"}</strong>
+        <span>{state.kind === "ready" && state.permissions.systemAdministrator ? "System Administrator" :
+          state.kind === "ready" && state.group?.commissioner ? "Commissioner" : "GEM account"}
+          {state.session.mfaEvidence === "VERIFIED" ? " · MFA verified" : ""}</span>
       </div>
-      <p className="gem-secure-muted">{dates}</p>
-      <dl className="gem-secure-metrics">
-        <div><dt>Players</dt><dd>{event.playerCount}</dd></div>
-        <div><dt>Rounds</dt><dd>{event.roundCount}</dd></div>
-        <div><dt>Planned</dt><dd>{event.plannedRoundCount}</dd></div>
-      </dl>
-    </article>
-  );
+      <form method="post" action="/logout" onSubmit={beginLogout}>
+        <input type="hidden" name={state.logout.parameterName} value={state.logout.token} />
+        <button type="submit" style={buttonStyle} disabled={signingOut}>{signingOut ? "Signing out..." : "Sign out"}</button>
+      </form>
+    </div>
+  </header>;
 }
 
-function EventList({ groupId, includeArchived, accessFailure }: {
-  groupId: string; includeArchived: boolean; accessFailure: (status: number) => void;
-}) {
-  const [result, setResult] = useState<{ kind: "loading" } | { kind: "error" } |
-    { kind: "loaded"; events: TripListItem[] }>({ kind: "loading" });
-
-  useEffect(() => {
-    const abort = new AbortController();
-    void getEvents(groupId, includeArchived, abort.signal).then(events => {
-      if (!abort.signal.aborted) setResult({ kind: "loaded", events });
-    }).catch(error => {
-      if (abort.signal.aborted) return;
-      const status = statusOf(error);
-      if (status === 401 || status === 403) accessFailure(status);
-      else setResult({ kind: "error" });
-    });
-    return () => abort.abort();
-  }, [groupId, includeArchived, accessFailure]);
-
-  if (result.kind === "loading") return <div role="status" style={sectionStyle}>Loading events...</div>;
-  if (result.kind === "error") return <div role="alert" style={errorBoxStyle}>Events could not be loaded. Refresh to try again.</div>;
-  if (result.events.length === 0) return <div style={sectionStyle}>No events found.</div>;
-  const events = [...result.events].sort((a, b) =>
-    Number(Boolean(a.archived)) - Number(Boolean(b.archived)) ||
-    b.tripYear - a.tripYear || a.tripName.localeCompare(b.tripName));
-  return <div className="gem-secure-events">{events.map(event => <EventCard key={event.tripId} event={event} />)}</div>;
-}
-
-function GroupEvents({ group, accessFailure }: {
-  group: GroupOption; accessFailure: (status: number) => void;
-}) {
-  const [showArchived, setShowArchived] = useState(false);
-  return (
-    <>
-      <div className="gem-secure-list-options">
-        <label><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} /> Show archived</label>
-      </div>
-      {/* A changed filter/group unmounts previous results immediately. */}
-      <EventList key={String(showArchived)} groupId={group.groupId} includeArchived={showArchived} accessFailure={accessFailure} />
-    </>
-  );
-}
-
-export default function SecureDevApp() {
-  const [state, setState] = useState<AuthState>({ kind: "loading" });
-  const [selected, setSelected] = useState("");
-  const [revision, setRevision] = useState(0);
+export default function SecureDevApp({ transport }: { transport: SecureTransport }) {
+  const [state, setState] = useState<State>({ kind: "loading" });
   const [signingOut, setSigningOut] = useState(false);
-  // Selection is memory-only and tied to the last server-verified identity.
-  const previous = useRef({ identity: "", groupId: "" });
-
-  const refresh = useCallback(() => {
-    setState({ kind: "loading" });
-    setSigningOut(false);
-    setRevision(value => value + 1);
-  }, []);
-
-  const accessFailure = useCallback((status: number) => {
-    previous.current = { identity: "", groupId: "" };
-    setSelected("");
-    setState(current => status === 401 ? { kind: "signedOut" } :
-      current.kind === "ready" ? { kind: "denied", session: current.session, logout: current.logout } :
-        { kind: "error" });
-  }, []);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -156,138 +83,106 @@ export default function SecureDevApp() {
           permissions = await getPermissions(abort.signal);
         } catch (error) {
           if (abort.signal.aborted || statusOf(error) === 401) throw error;
-          previous.current = { identity: "", groupId: "" };
-          setSelected("");
           setState({ kind: statusOf(error) === 403 ? "denied" : "unavailable", session, logout });
           return;
         }
         if (abort.signal.aborted) return;
-        const identity = session.issuer + "\n" + session.subject;
         const groups = permissions.authorizedGroups;
-        const groupId = groups.length === 1 ? groups[0].groupId :
-          previous.current.identity === identity && groups.some(group => group.groupId === previous.current.groupId) ?
-            previous.current.groupId : "";
-        previous.current = { identity, groupId };
-        setSelected(groupId);
-        setState({ kind: "ready", session, logout, permissions });
+        const requested = new URLSearchParams(window.location.search).get("group");
+        // A URL specifying an unauthorized group never falls back to another one.
+        const group = requested ? groups.find(option => option.slug === requested) :
+          groups.length === 1 ? groups[0] : undefined;
+        if (group) {
+          transport.bind(group.groupId, logout, status => {
+            setState(status === 401 ? { kind: "signedOut" } : { kind: status === 403 ? "denied" : "unavailable", session, logout });
+          });
+        }
+        setState({ kind: "ready", session, logout, permissions, group });
       } catch (error) {
-        if (abort.signal.aborted) return;
-        previous.current = { identity: "", groupId: "" };
-        setSelected("");
-        setState({ kind: statusOf(error) === 401 ? "signedOut" : "error" });
+        if (!abort.signal.aborted) setState({ kind: statusOf(error) === 401 ? "signedOut" : "error" });
       }
     }
     void load();
     return () => abort.abort();
-  }, [revision]);
+  }, [transport]);
 
   useEffect(() => {
-    // Revalidate when returning to a backgrounded / back-forward-cached page.
-    // No polling that would keep an idle session alive indefinitely.
-    function onVisibility() {
-      if (document.visibilityState === "visible") refresh();
+    if (state.kind !== "ready" || !state.group || signingOut) return;
+    const ready = state;
+    let pending: AbortController | undefined;
+    async function revalidate() {
+      pending?.abort();
+      const check = pending = new AbortController();
+      try {
+        const session = await getSession(check.signal);
+        const permissions = await getPermissions(check.signal);
+        if (check.signal.aborted) return;
+        if (session.issuer !== ready.session.issuer || session.subject !== ready.session.subject ||
+            !permissions.authorizedGroups.some(group => group.groupId === ready.group?.groupId)) {
+          transport.revoke();
+          setState({ kind: "error" });
+        } else {
+          setState(current => current.kind === "ready" ? { ...current, session, permissions } : current);
+        }
+      } catch (error) {
+        if (check.signal.aborted) return;
+        transport.revoke();
+        setState(statusOf(error) === 401 ? { kind: "signedOut" } :
+          { kind: statusOf(error) === 403 ? "denied" : "unavailable", session: ready.session, logout: ready.logout });
+      }
     }
-    function onPageShow(event: PageTransitionEvent) {
-      if (event.persisted) refresh();
-    }
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pageshow", onPageShow);
+    function visible() { if (document.visibilityState === "visible") void revalidate(); }
+    function hide() { transport.revoke(); pending?.abort(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) window.location.reload(); }
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restored);
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pageshow", onPageShow);
+      pending?.abort();
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restored);
     };
-  }, [refresh]);
+  }, [state, transport, signingOut]);
 
-  function selectGroup(groupId: string) {
-    if (state.kind !== "ready") return;
-    const valid = state.permissions.authorizedGroups.some(group => group.groupId === groupId);
-    previous.current.groupId = valid ? groupId : "";
-    setSelected(valid ? groupId : "");
-  }
-
-  // Keep the native POST form mounted while the browser navigates away.
   function beginLogout() {
-    previous.current = { identity: "", groupId: "" };
+    transport.revoke();
     setSigningOut(true);
-    setSelected("");
   }
 
-  if (state.kind === "loading" || state.kind === "signedOut" || state.kind === "error") {
-    const failedLogin = state.kind === "signedOut" && new URLSearchParams(window.location.search).get("login") === "failed";
-    return (
-      <main className="gem-secure-gate">
-        <div className="gem-secure-gate-card" style={sectionStyle}>
-          <div className="gem-secure-gate-brand"><Brand /></div>
-          <h1>Secure DEV</h1>
-          {state.kind === "loading" && <p role="status">Checking your session...</p>}
-          {state.kind === "signedOut" && <>
-            <p>{failedLogin ? "Sign-in was not completed. Please try again." : "Sign in to access your golf events."}</p>
-            <SignInLink />
-          </>}
-          {state.kind === "error" && <>
-            <p role="alert">GEM could not verify your session. No group data is available.</p>
-            <button type="button" style={buttonStyle} onClick={refresh}>Retry</button>
-          </>}
-        </div>
-      </main>
-    );
+  if (state.kind === "ready" && state.group) {
+    return <AppDialogProvider>
+      <AppRoutes secure suppressBusiness={signingOut} secureHeader={
+        <AccountHeader state={state} signingOut={signingOut} beginLogout={beginLogout} />
+      } />
+    </AppDialogProvider>;
   }
-
-  const groups = state.kind === "ready" ? state.permissions.authorizedGroups : [];
-  const group = groups.find(option => option.groupId === selected);
-  return (
-    <div className="gem-app-shell gem-secure-shell">
-      <aside className="gem-sidebar">
-        <Brand />
-        <nav className="gem-nav" aria-label="Primary navigation">
-          <span className="gem-nav-link active" aria-current="page">Events</span>
-        </nav>
-        <div className="gem-secure-scope">Secure DEV · Read only</div>
-      </aside>
-      <main className="gem-main gem-secure-main">
-        <header className="gem-secure-heading">
-          <div>
-            <h1>Events</h1>
-            <div className="gem-secure-muted">{group?.displayName ?? "Select a group"}</div>
-          </div>
-          <div className="gem-secure-account">
-            <div className="gem-secure-user">
-              <strong>{state.session.verifiedEmail ?? "Signed in"}</strong>
-              <span>
-                {state.kind === "ready" && state.permissions.systemAdministrator ? "System Administrator" :
-                  group?.commissioner ? "Commissioner" : "GEM account"}
-                {state.session.mfaEvidence === "VERIFIED" ? " · MFA verified" : ""}
-              </span>
-            </div>
-            <button type="button" style={buttonStyle} onClick={refresh} disabled={signingOut}>Refresh</button>
-            <LogoutForm token={state.logout} onSubmit={beginLogout} disabled={signingOut} />
-          </div>
-        </header>
-
-        {signingOut ? <div role="status" style={sectionStyle}>Signing out...</div> :
-          state.kind === "denied" ? <div role="alert" style={sectionStyle}>
-            <h2>Access denied</h2>
-            <p>Your permissions could not be verified. Sign in again or contact your System Administrator.</p>
-            <SignInLink label="Sign in again" />
-          </div> :
-          state.kind === "unavailable" ? <div role="alert" style={errorBoxStyle}>
-            GEM could not verify your permissions. No group data is available. Refresh to try again.
-          </div> :
-          groups.length === 0 ? <div style={sectionStyle}>No active groups are available for your account.</div> :
-          <>
-            {groups.length > 1 && (
-              <div style={sectionStyle} className="gem-secure-group">
-                <label htmlFor="gem-secure-group">Group</label>
-                <select id="gem-secure-group" style={selectStyle} value={selected} onChange={event => selectGroup(event.target.value)}>
-                  <option value="">Select a group</option>
-                  {groups.map(option => <option key={option.groupId} value={option.groupId}>{option.displayName}</option>)}
-                </select>
-              </div>
-            )}
-            {group ? <GroupEvents key={group.groupId} group={group} accessFailure={accessFailure} /> :
-              <div style={sectionStyle}>Choose a group to view its events.</div>}
-          </>}
-      </main>
+  const retry = () => window.location.reload();
+  return <main className="gem-secure-gate">
+    <div className="gem-secure-gate-card" style={sectionStyle}>
+      <div className="gem-secure-gate-brand"><Brand /></div>
+      <h1>Secure DEV</h1>
+      {state.kind === "loading" && <p role="status">Checking your session...</p>}
+      {state.kind === "signedOut" && <>
+        <p>{new URLSearchParams(window.location.search).get("login") === "failed" ?
+          "Sign-in was not completed. Please try again." : "Sign in to access your golf events."}</p>
+        <SignInLink />
+      </>}
+      {state.kind === "error" && <>
+        <p role="alert">GEM could not verify your session. No group data is available.</p>
+        <button style={buttonStyle} onClick={retry}>Retry</button>
+      </>}
+      {(state.kind === "ready" || state.kind === "denied" || state.kind === "unavailable") && <>
+        <AccountHeader state={state} signingOut={signingOut} beginLogout={beginLogout} />
+        {signingOut ? <p role="status">Signing out...</p> : state.kind === "denied" ? <>
+          <p role="alert">Access denied. Contact your System Administrator or sign in again.</p>
+          <SignInLink label="Sign in again" />
+        </> : state.kind === "unavailable" ? <>
+          <p role="alert">GEM could not verify your permissions. No group data is available.</p>
+          <button style={buttonStyle} onClick={retry}>Retry</button>
+        </> : <p>{state.permissions.authorizedGroups.length ? "Choose an authorized group to continue." :
+            "No active groups are available for your account."}</p>}
+      </>}
     </div>
-  );
+  </main>;
 }

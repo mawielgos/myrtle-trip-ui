@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
 import ParticipantPortalPage from "../pages/ParticipantPortalPage";
 import TripCommunicationsPage from "../pages/TripCommunicationsPage";
 import AppShell from "../components/layout/AppShell";
@@ -33,21 +34,24 @@ import PlayerEditPage from "../pages/PlayerEditPage";
 import TripManualScoreHistoryPage from "../pages/TripManualScoreHistoryPage";
 import TripPlayerMaintenancePage from "../pages/TripPlayerMaintenancePage";
 
-export default function AppRoutes() {
+export default function AppRoutes({ secure = false, secureHeader, suppressBusiness = false }: {
+  secure?: boolean; secureHeader?: ReactNode; suppressBusiness?: boolean;
+} = {}) {
+  const Router = secure ? HashRouter : BrowserRouter;
   return (
-    <BrowserRouter>
+    <Router>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Navigate to="/trips" replace />} />
 
-        <Route path="/participant" element={<ParticipantPortalPage />} />
+        {!secure && <Route path="/participant" element={<ParticipantPortalPage />} />}
 
-        <Route element={<AppShell />}>
+        <Route element={<AppShell secureHeader={secureHeader} suppressBusiness={suppressBusiness} />}>
           <Route path="/trips" element={<TripsPage />} />
           <Route path="/trips/new" element={<TripCreatePage />} />
           <Route path="/trips/:tripId/edit" element={<TripCreatePage />} />
-          <Route path="/trips/:tripId" element={<TripDetailPage />} />
-          <Route path="/trips/:tripId/communications" element={<TripCommunicationsPage />} />
+          <Route path="/trips/:tripId" element={<TripDetailPage secure={secure} />} />
+          {!secure && <Route path="/trips/:tripId/communications" element={<TripCommunicationsPage />} />}
           <Route path="/trips/:tripId/players" element={<TripPlayerMaintenancePage />} />
           <Route
             path="/trips/:tripId/planned-rounds"
@@ -123,8 +127,9 @@ export default function AppRoutes() {
           <Route path="/admin/players" element={<PlayerAdminPage />} />
           <Route path="/admin/players/new" element={<PlayerEditPage />} />
           <Route path="/admin/players/:playerId" element={<PlayerEditPage />} />
+          {secure && <Route path="*" element={<Navigate to="/trips" replace />} />}
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }

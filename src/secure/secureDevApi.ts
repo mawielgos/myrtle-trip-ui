@@ -1,5 +1,3 @@
-import type { TripListItem } from "../types/trip";
-
 export interface SecureSession {
   authenticated: true;
   issuer: string;
@@ -23,6 +21,7 @@ export interface SecurePermissions {
 
 export interface LogoutToken {
   parameterName: string;
+  headerName: string;
   token: string;
 }
 
@@ -40,12 +39,8 @@ function invalid(): never {
   throw new SecureApiError(502);
 }
 
-async function read<T>(path: string, signal: AbortSignal, groupId?: string): Promise<T> {
+async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (groupId !== undefined) {
-    if (!uuid.test(groupId)) invalid();
-    headers["X-GEM-Group-Id"] = groupId;
-  }
   // Fixed relative endpoints, same-origin server-side session. Never store
   // credentials/tokens or silently retry against the offline API.
   const response = await fetch(path, {
@@ -70,7 +65,7 @@ export async function getSession(signal: AbortSignal): Promise<SecureSession> {
 
 export async function getLogoutToken(signal: AbortSignal): Promise<LogoutToken> {
   const data = await read<LogoutToken>("/api/auth/csrf", signal);
-  if (data?.parameterName !== "_csrf" || typeof data.token !== "string" || !data.token) invalid();
+  if (data?.parameterName !== "_csrf" || data.headerName !== "X-CSRF-TOKEN" || typeof data.token !== "string" || !data.token) invalid();
   return data;
 }
 
@@ -79,19 +74,10 @@ export async function getPermissions(signal: AbortSignal): Promise<SecurePermiss
   if (data?.authorized !== true || typeof data.systemAdministrator !== "boolean" ||
       !Array.isArray(data.authorizedGroups) ||
       data.authorizedGroups.some(group => !group || !uuid.test(group.groupId) ||
+        typeof group.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(group.slug) ||
         typeof group.displayName !== "string" || typeof group.commissioner !== "boolean") ||
-      new Set(data.authorizedGroups.map(group => group.groupId)).size !== data.authorizedGroups.length) invalid();
-  return data;
-}
-
-export async function getEvents(groupId: string, includeArchived: boolean, signal: AbortSignal): Promise<TripListItem[]> {
-  const data = await read<TripListItem[]>(
-    "/api/trips" + (includeArchived ? "?includeArchived=true" : ""), signal, groupId,
-  );
-  if (!Array.isArray(data) || data.some(event => !event ||
-      typeof event.tripId !== "number" || typeof event.tripName !== "string" ||
-      typeof event.tripYear !== "number" || typeof event.playerCount !== "number" ||
-      typeof event.roundCount !== "number" || typeof event.plannedRoundCount !== "number")) invalid();
+      new Set(data.authorizedGroups.map(group => group.groupId)).size !== data.authorizedGroups.length ||
+      new Set(data.authorizedGroups.map(group => group.slug)).size !== data.authorizedGroups.length) invalid();
   return data;
 }
 
