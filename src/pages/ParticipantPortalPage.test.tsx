@@ -19,6 +19,22 @@ describe("Participant portal", () => {
     expect(mocks.getPublishedEvent).not.toHaveBeenCalled();
   });
 
+  it("requires one explicit group on a secure participant link", async () => {
+    render(<MemoryRouter initialEntries={[`/participant#${token}`]}><ParticipantPortalPage secure /></MemoryRouter>);
+    expect(await screen.findByRole("heading", {name: "Event link unavailable"})).toBeVisible();
+    expect(mocks.getPublishedEvent).not.toHaveBeenCalled();
+  });
+
+  it("requests only the selected group's published snapshot in secure mode", async () => {
+    mocks.getPublishedEvent.mockResolvedValue({
+      eventName: "Secure fixture", startDate: null, endDate: null,
+      publishedAt: "2027-04-19T18:00:00Z", rounds: [],
+    });
+    render(<MemoryRouter initialEntries={[`/participant?group=myrtle-beach#${token}`]}><ParticipantPortalPage secure /></MemoryRouter>);
+    expect(await screen.findByRole("heading", {name: "Secure fixture"})).toBeVisible();
+    expect(mocks.getPublishedEvent).toHaveBeenCalledWith(token, expect.anything(), "myrtle-beach");
+  });
+
   it("shows only the published event and its round schedule", async () => {
     mocks.getPublishedEvent.mockResolvedValue({
       eventName: "Spring Golf Trip",

@@ -110,7 +110,6 @@ function PrizeSetupReminder({
 }
 
 function TripOverviewPanel({
-  secure,
   trip,
   activePlayerCount,
   playerCount,
@@ -180,9 +179,9 @@ function TripOverviewPanel({
               Events
             </button>
 
-            {!secure && <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/communications`)} disabled={pageBusy}>
+            <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/communications`)} disabled={pageBusy}>
               Communications
-            </button>}
+            </button>
 
             {!isTripStarted(trip.status) ? (
               <button type="button" style={buttonStyle} onClick={() => onNavigate(`/trips/${trip.tripId}/edit`)} disabled={pageBusy}>

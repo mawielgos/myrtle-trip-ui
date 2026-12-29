@@ -34,8 +34,8 @@ import PlayerEditPage from "../pages/PlayerEditPage";
 import TripManualScoreHistoryPage from "../pages/TripManualScoreHistoryPage";
 import TripPlayerMaintenancePage from "../pages/TripPlayerMaintenancePage";
 
-export default function AppRoutes({ secure = false, secureHeader, suppressBusiness = false, systemAdminAvailable = false, systemPage, returnToGemHref }: {
-  secure?: boolean; secureHeader?: ReactNode; suppressBusiness?: boolean; systemAdminAvailable?: boolean; systemPage?: ReactNode; returnToGemHref?: string;
+export default function AppRoutes({ secure = false, secureHeader, suppressBusiness = false, systemAdminAvailable = false, systemPage, returnToGemHref, secureGroupSlug }: {
+  secure?: boolean; secureHeader?: ReactNode; suppressBusiness?: boolean; systemAdminAvailable?: boolean; systemPage?: ReactNode; returnToGemHref?: string; secureGroupSlug?: string;
 } = {}) {
   const Router = secure ? HashRouter : BrowserRouter;
   if (secure && systemPage) return <Router><Routes>
@@ -57,7 +57,7 @@ export default function AppRoutes({ secure = false, secureHeader, suppressBusine
           <Route path="/trips/new" element={<TripCreatePage />} />
           <Route path="/trips/:tripId/edit" element={<TripCreatePage />} />
           <Route path="/trips/:tripId" element={<TripDetailPage secure={secure} />} />
-          {!secure && <Route path="/trips/:tripId/communications" element={<TripCommunicationsPage />} />}
+          {(!secure || secureGroupSlug) && <Route path="/trips/:tripId/communications" element={<TripCommunicationsPage groupSlug={secure ? secureGroupSlug : undefined} />} />}
           <Route path="/trips/:tripId/players" element={<TripPlayerMaintenancePage />} />
           <Route
             path="/trips/:tripId/planned-rounds"

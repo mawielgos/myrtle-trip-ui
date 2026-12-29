@@ -87,8 +87,8 @@ export async function updatePortalSettings(tripId: string, action: "publish" | "
   return (await api.post<ParticipantPortalSettings>(`${settingsPath(tripId)}/${action}`)).data;
 }
 
-export async function getPublishedEvent(token: string, signal?: AbortSignal) {
+export async function getPublishedEvent(token: string, signal?: AbortSignal, groupSlug?: string) {
   return (await api.get<PublishedEvent>("/participant/event", {
-    headers: { "X-Event-Access-Token": token }, signal,
+    headers: { "X-Event-Access-Token": token, ...(groupSlug ? { "X-GEM-Participant-Group": groupSlug } : {}) }, signal,
   })).data;
 }

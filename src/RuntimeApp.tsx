@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import App from "./App";
+import { BrowserRouter } from "react-router-dom";
+import ParticipantPortalPage from "./pages/ParticipantPortalPage";
 import api from "./api/api";
 import SecureDevApp from "./secure/SecureDevApp";
 import { createSecureTransport } from "./secure/secureTransport";
@@ -9,7 +11,7 @@ import { buttonStyle, sectionStyle } from "./styles/uiStyles";
 type Mode = "offline" | "secure" | "e2e";
 type State = { kind: "loading" | "error" } |
   { kind: "offline"; mode: "offline" | "e2e" } |
-  { kind: "secure"; transport: SecureTransport };
+  { kind: "secure"; transport: SecureTransport } | { kind: "secure-participant" };
 
 export async function readRuntimeMode(signal: AbortSignal): Promise<Mode> {
   const response = await fetch("/api/runtime", { method: "GET", signal,
@@ -39,7 +41,9 @@ export default function RuntimeApp() {
     let removeHotListener: (() => void) | undefined;
     readRuntimeMode(controller.signal).then(mode => {
       if (controller.signal.aborted) return;
-      if (mode === "secure") {
+      if (mode === "secure" && window.location.pathname === "/participant") {
+        setState({ kind: "secure-participant" });
+      } else if (mode === "secure") {
         const transport = createSecureTransport(api);
         // Secure business transport is intentionally pinned to a document.
         // Vite still reloads edits automatically: use a fresh document rather
@@ -61,6 +65,7 @@ export default function RuntimeApp() {
     return () => { controller.abort(); removeHotListener?.(); };
   }, []);
 
+  if (state.kind === "secure-participant") return <BrowserRouter><ParticipantPortalPage secure /></BrowserRouter>;
   if (state.kind === "secure") return <SecureDevApp transport={state.transport}/>;
   // Avoid silently navigating an old secure bookmark against the offline DB.
   const oldSecureBookmark = state.kind === "offline" && secureBookmark();

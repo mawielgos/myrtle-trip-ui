@@ -157,7 +157,7 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
 
   if (state.kind === "ready" && (state.group || state.systemMode)) {
     return <AppDialogProvider>
-      <AppRoutes secure suppressBusiness={signingOut} systemAdminAvailable={state.permissions.systemAdministrator}
+      <AppRoutes secure secureGroupSlug={state.group?.slug} suppressBusiness={signingOut} systemAdminAvailable={state.permissions.systemAdministrator}
         returnToGemHref={state.systemMode && state.permissions.authorizedGroups.length > 0 ?
           (state.permissions.authorizedGroups.length === 1 ? groupUrl(state.permissions.authorizedGroups[0].slug) : "/") : undefined}
         systemPage={state.systemMode ? <SystemAdminPage token={state.logout}

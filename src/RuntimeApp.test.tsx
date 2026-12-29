@@ -6,6 +6,7 @@ const {createTransport} = vi.hoisted(() => ({createTransport:vi.fn(()=>({bind:vi
 vi.mock("./App", () => ({default:({offlineDev}:{offlineDev:boolean})=>
   <div>{offlineDev ? "Offline GEM" : "E2E GEM"}</div>}));
 vi.mock("./secure/SecureDevApp",()=>({default:()=> <div>Secure GEM</div>}));
+vi.mock("./pages/ParticipantPortalPage",()=>({default:({secure}:{secure:boolean})=> <div>{secure ? "Secure Participant" : "Offline Participant"}</div>}));
 vi.mock("./secure/secureTransport",()=>({createSecureTransport:createTransport}));
 
 const fetchMock=vi.fn();
@@ -37,6 +38,21 @@ describe("Unified runtime",()=>{
     expect(await screen.findByText("Secure GEM")).toBeInTheDocument();
     expect(screen.queryByText("Offline GEM")).not.toBeInTheDocument();
     expect(createTransport).toHaveBeenCalledTimes(1);
+  });
+  it("opens a participant preview without administrative transport or login",async()=>{
+    mode("secure");
+    window.history.replaceState(null,"","/participant?group=myrtle-beach#"+"A".repeat(43));
+    render(<RuntimeApp/>);
+    expect(await screen.findByText("Secure Participant")).toBeInTheDocument();
+    expect(createTransport).not.toHaveBeenCalled();
+    expect(screen.queryByText("Secure GEM")).not.toBeInTheDocument();
+  });
+  it("does not reinterpret a secure participant link after an offline restart",async()=>{
+    mode("offline");
+    window.history.replaceState(null,"","/participant?group=myrtle-beach#"+"A".repeat(43));
+    render(<RuntimeApp/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("belongs to the secure application");
+    expect(createTransport).not.toHaveBeenCalled();
   });
   it("preserves the isolated e2e workflow",async()=>{
     mode("e2e");

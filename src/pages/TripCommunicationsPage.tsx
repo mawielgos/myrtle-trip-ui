@@ -10,7 +10,7 @@ import DailyUpdateEmail from "./DailyUpdateEmail";
 
 type Action = "publish" | "replace-link" | "disable";
 
-function Communications({ tripId }: { tripId: string }) {
+function Communications({ tripId, groupSlug }: { tripId: string; groupSlug?: string }) {
   const [settings, setSettings] = useState<ParticipantPortalSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +31,7 @@ function Communications({ tripId }: { tripId: string }) {
   }, [tripId, reload]);
 
   const url = settings?.accessToken
-    ? new URL(`/participant#${settings.accessToken}`, window.location.origin).href
+    ? new URL(`/participant${groupSlug ? `?group=${encodeURIComponent(groupSlug)}` : ""}#${settings.accessToken}`, window.location.origin).href
     : "";
 
   async function change(action: Action) {
@@ -111,12 +111,13 @@ function Communications({ tripId }: { tripId: string }) {
       <div style={warningBoxStyle}>
         <strong>Development preview only.</strong> This link uses your current GEM address. Do not expose the existing administrator application to the internet or distribute the link to golfers yet.
       </div>
-      {settings && <DailyUpdateEmail key={`${settings.publishedAt}:${settings.accessToken}:${settings.enabled}`} tripId={tripId} eventName={settings.eventName} enabled={settings.enabled} />}
+      {groupSlug && <p>Daily update email is not enabled in Secure DEV yet.</p>}
+      {!groupSlug && settings && <DailyUpdateEmail key={`${settings.publishedAt}:${settings.accessToken}:${settings.enabled}`} tripId={tripId} eventName={settings.eventName} enabled={settings.enabled} />}
     </div>
   );
 }
 
-export default function TripCommunicationsPage() {
+export default function TripCommunicationsPage({ groupSlug }: { groupSlug?: string } = {}) {
   const { tripId } = useParams();
-  return tripId ? <Communications key={tripId} tripId={tripId} /> : null;
+  return tripId ? <Communications key={`${groupSlug || "offline"}:${tripId}`} tripId={tripId} groupSlug={groupSlug} /> : null;
 }
