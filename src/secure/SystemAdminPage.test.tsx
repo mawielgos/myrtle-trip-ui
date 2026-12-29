@@ -15,7 +15,7 @@ const overview: Overview = {
     {groupId:"dddddddd-dddd-4ddd-dddd-dddddddddddd",slug:"draft",displayName:"Draft Group",status:"PROVISIONING",databaseReady:false,updatedAt:stamp}],
   users:[{userId:selfId,displayName:"Mike",email:"admin@example.invalid",active:true,systemAdmin:true,groupIds:[groupId],updatedAt:stamp}],
   requests:[{requestId,displayName:"New Commissioner",verifiedEmail:"new@example.invalid",status:"PENDING",requestedAt:stamp}],
-  recentActivity:[],
+  recentActivity:[],availableDatabases:1,
 };
 function reply(body:unknown,status=200) { return { ok: status>=200 && status<300, status,json:async()=>body } as Response; }
 const fetchMock=vi.fn<(url:string,init:RequestInit)=>Response|Promise<Response>>();
@@ -40,6 +40,12 @@ describe("System Administration",()=>{
     expect(within(draft).getByRole("button",{name:"Activate"})).toBeDisabled();
     expect(screen.queryByText(groupId)).not.toBeInTheDocument();
     expect(fetchMock.mock.calls[0][1].headers).toEqual({Accept:"application/json"});
+  });
+  it("disables group creation when no unused database is available",async()=>{
+    fetchMock.mockImplementation(()=>reply({...overview,availableDatabases:0}));
+    page();
+    expect(await screen.findByRole("button",{name:"Add Group"})).toBeDisabled();
+    expect(screen.getByText(/No unused DEV databases/)).toBeInTheDocument();
   });
   it("creates a provisioning group with CSRF and no group header",async()=>{
     page();

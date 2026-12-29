@@ -117,7 +117,8 @@ export default function SystemAdminPage({ token, onAccessLost, onPermissionsChan
       {editor && <EditorForm key={editor.kind === "group" ? editor.group?.groupId ?? "new" : editor.kind === "user" ? editor.user.userId : editor.request.requestId}
         editor={editor} data={data} busy={busy} close={() => setEditor(null)} save={save}/>}
       {tab === "Groups" && <section style={sectionStyle}>
-        <div className="gem-system-section-heading"><h2>Groups</h2><button style={primaryButtonStyle} disabled={busy || !!editor} onClick={() => setEditor({kind:"group"})}>Add Group</button></div>
+        <div className="gem-system-section-heading"><h2>Groups</h2><button style={primaryButtonStyle} disabled={busy || !!editor || data.availableDatabases < 1} onClick={() => setEditor({kind:"group"})}>Add Group</button></div>
+        <p className="gem-secure-muted">{data.availableDatabases > 0 ? `${data.availableDatabases} unused DEV database${data.availableDatabases === 1 ? "" : "s"} ready for new groups.` : "No unused DEV databases are configured. Prepare another database slot to add a group."}</p>
         {!data.groups.length && <p>No groups have been created.</p>}
         <div className="gem-system-table">
           {data.groups.map(g => <div className="gem-system-row" key={g.groupId}>
@@ -198,7 +199,7 @@ function EditorForm({ editor,data,busy,close,save }: { editor: Editor; data: Ove
       {editor.kind === "group" ? <>
         <label>Group slug<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={63} title="Lowercase letters, numbers and hyphens" style={inputStyle} readOnly={!!group}
           value={slug} onChange={e => setSlug(e.target.value)}/></label>
-        {!group && <small>New groups remain in Provisioning until their database is configured and verified.</small>}
+        {!group && <small>A verified empty database will be assigned automatically. Activate the group when ready.</small>}
       </> : <>
         <div className="gem-system-account-email">{user?.email ?? request?.verifiedEmail}</div>
         {user && <label className="gem-system-check"><input type="checkbox" checked={active} disabled={self} onChange={e => setActive(e.target.checked)}/> Active account</label>}
