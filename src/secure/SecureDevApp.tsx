@@ -49,7 +49,7 @@ function AccountHeader({ state, signingOut, beginLogout }: {
 }) {
   return <header className="gem-secure-heading gem-secure-admin-header">
     <div>
-      <span className="gem-secure-muted">Secure DEV</span>
+      <span className="gem-secure-muted">{state.session.mfaRequired === false ? "Secure DEV · MFA NOT REQUIRED" : "Secure DEV"}</span>
       {state.kind === "ready" && <GroupChooser key={state.permissions.authorizedGroups.map(g => g.groupId).join(",")} groups={state.permissions.authorizedGroups} current={state.group} disabled={signingOut} />}
     </div>
     <div className="gem-secure-account">

@@ -38,7 +38,7 @@ test("secure native sign-out sends the same origin and its CSRF token", async ({
   await page.route("**/api/runtime", route => route.fulfill({ json: { mode: "secure" } }));
   await page.route("**/api/auth/session", route => route.fulfill({
     json: { authenticated: true, issuer: "fixture-issuer", subject: "fixture-user",
-      verifiedEmail: null, mfaEvidence: "VERIFIED" },
+      verifiedEmail: null, mfaEvidence: "VERIFIED", mfaRequired: true },
   }));
   await page.route("**/api/auth/csrf", route => route.fulfill({
     json: { parameterName: "_csrf", headerName: "X-CSRF-TOKEN", token: "fixture-csrf" },

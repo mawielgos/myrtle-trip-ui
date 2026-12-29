@@ -9,16 +9,16 @@ vi.mock("../router/AppRoutes", () => ({
 }));
 const A = { groupId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", slug: "myrtle-beach", displayName: "Myrtle Beach", commissioner: true };
 const B = { groupId: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb", slug: "other-group", displayName: "Other Golf Group", commissioner: true };
-const session = { authenticated: true, issuer: "fixture-issuer", subject: "fixture-user", verifiedEmail: "admin@example.invalid", mfaEvidence: "VERIFIED" };
+const session = { authenticated: true, issuer: "fixture-issuer", subject: "fixture-user", verifiedEmail: "admin@example.invalid", mfaEvidence: "VERIFIED", mfaRequired: true };
 const csrf = { parameterName: "_csrf", headerName: "X-CSRF-TOKEN", token: "fixture-csrf" };
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response> | Response>();
 const transport = { bind: vi.fn(), revoke: vi.fn() };
 function reply(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
 }
-function configure(groups = [A], permissionStatus = 200, systemAdministrator = true) {
+function configure(groups = [A], permissionStatus = 200, systemAdministrator = true, sessionInfo = session) {
   fetchMock.mockImplementation(url => {
-    if (url === "/api/auth/session") return reply(session);
+    if (url === "/api/auth/session") return reply(sessionInfo);
     if (url === "/api/auth/csrf") return reply(csrf);
     if (url === "/api/auth/permissions") return reply({ authorized: true, systemAdministrator, authorizedGroups: groups }, permissionStatus);
     throw new Error("Unexpected API request: " + url);
@@ -37,6 +37,13 @@ afterEach(() => {
 });
 
 describe("Secure DEV gate for shared GEM", () => {
+  it("clearly labels local relaxed MFA without claiming verification", async () => {
+    configure([A],200,true,{...session,mfaEvidence:"MISSING",mfaRequired:false});
+    render(<SecureDevApp transport={transport} />);
+    expect(await screen.findByText("Secure DEV · MFA NOT REQUIRED")).toBeInTheDocument();
+    expect(screen.queryByText(/MFA verified/)).not.toBeInTheDocument();
+    expect(screen.getByText("Shared GEM administration")).toBeInTheDocument();
+  });
   it("requires Cognito login before mounting business routes", async () => {
     fetchMock.mockImplementation(() => reply({}, 401));
     render(<SecureDevApp transport={transport} />);

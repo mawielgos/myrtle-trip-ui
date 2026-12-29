@@ -4,6 +4,7 @@ export interface SecureSession {
   subject: string;
   verifiedEmail: string | null;
   mfaEvidence: string;
+  mfaRequired: boolean;
 }
 
 export interface GroupOption {
@@ -59,6 +60,7 @@ export async function getSession(signal: AbortSignal): Promise<SecureSession> {
   const data = await read<SecureSession>("/api/auth/session", signal);
   if (data?.authenticated !== true || typeof data.issuer !== "string" ||
       typeof data.subject !== "string" || typeof data.mfaEvidence !== "string" ||
+      typeof data.mfaRequired !== "boolean" ||
       (data.verifiedEmail !== null && typeof data.verifiedEmail !== "string")) invalid();
   return data;
 }

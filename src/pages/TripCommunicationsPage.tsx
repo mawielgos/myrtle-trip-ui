@@ -111,8 +111,7 @@ function Communications({ tripId, groupSlug }: { tripId: string; groupSlug?: str
       <div style={warningBoxStyle}>
         <strong>Development preview only.</strong> This link uses your current GEM address. Do not expose the existing administrator application to the internet or distribute the link to golfers yet.
       </div>
-      {groupSlug && <p>Daily update email is not enabled in Secure DEV yet.</p>}
-      {!groupSlug && settings && <DailyUpdateEmail key={`${settings.publishedAt}:${settings.accessToken}:${settings.enabled}`} tripId={tripId} eventName={settings.eventName} enabled={settings.enabled} />}
+      {settings && <DailyUpdateEmail key={`${settings.publishedAt}:${settings.accessToken}:${settings.enabled}`} tripId={tripId} eventName={settings.eventName} enabled={settings.enabled} />}
     </div>
   );
 }
