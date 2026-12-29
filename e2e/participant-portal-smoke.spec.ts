@@ -26,6 +26,7 @@ const event: PublishedEvent = {
 };
 
 test("participant standings fit a phone with optional round scores and retain desktop detail", async ({ page }) => {
+  await page.route("**/api/runtime", route => route.fulfill({ json: { mode: "offline" } }));
   await page.route("**/api/participant/event", route => route.fulfill({ json: event }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/participant#${"A".repeat(43)}`);

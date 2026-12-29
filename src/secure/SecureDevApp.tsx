@@ -40,7 +40,7 @@ function GroupChooser({ groups, current, disabled }: { groups: GroupOption[]; cu
   </div>;
 }
 export function groupUrl(slug: string) {
-  return "/secure/?group=" + encodeURIComponent(slug) + "#/trips";
+  return "/?group=" + encodeURIComponent(slug) + "#/trips";
 }
 
 function AccountHeader({ state, signingOut, beginLogout }: {
@@ -159,7 +159,7 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
     return <AppDialogProvider>
       <AppRoutes secure suppressBusiness={signingOut} systemAdminAvailable={state.permissions.systemAdministrator}
         returnToGemHref={state.systemMode && state.permissions.authorizedGroups.length > 0 ?
-          (state.permissions.authorizedGroups.length === 1 ? groupUrl(state.permissions.authorizedGroups[0].slug) : "/secure/") : undefined}
+          (state.permissions.authorizedGroups.length === 1 ? groupUrl(state.permissions.authorizedGroups[0].slug) : "/") : undefined}
         systemPage={state.systemMode ? <SystemAdminPage token={state.logout}
           onAccessLost={status => { transport.revoke(); setState(status === 401 ? { kind: "signedOut" } :
             { kind: status === 403 ? "denied" : "unavailable", session: state.session, logout: state.logout }); }}
@@ -196,7 +196,7 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
         </> : <p>{state.permissions.authorizedGroups.length ? "Choose an authorized group to continue." :
             "No active groups are available for your account."}</p>}
         {!signingOut && state.kind === "ready" && state.permissions.systemAdministrator &&
-          <a className="gem-secure-link" style={buttonStyle} href="/secure/?admin=1#/system">System Administration</a>}
+          <a className="gem-secure-link" style={buttonStyle} href="/?admin=1#/system">System Administration</a>}
       </>}
     </div>
   </main>;

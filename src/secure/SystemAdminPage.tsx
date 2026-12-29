@@ -124,7 +124,7 @@ export default function SystemAdminPage({ token, onAccessLost, onPermissionsChan
             <div><strong>{g.displayName}</strong><small>{g.slug}</small></div>
             <div><span className={"gem-system-badge " + g.status.toLowerCase()}>{label(g.status)}</span><small>{g.databaseReady ? "Database configured" : "Database not provisioned"}</small></div>
             <div className="gem-system-actions">
-              {g.status === "ACTIVE" && g.databaseReady && !busy && !editor && <a style={buttonStyle} className="gem-secure-link" href={"/secure/?group=" + encodeURIComponent(g.slug) + "#/trips"}>Open Group</a>}
+              {g.status === "ACTIVE" && g.databaseReady && !busy && !editor && <a style={buttonStyle} className="gem-secure-link" href={"/?group=" + encodeURIComponent(g.slug) + "#/trips"}>Open Group</a>}
               <button style={buttonStyle} disabled={busy || !!editor} onClick={() => setEditor({kind:"group",group:g})}>Edit</button>
               <button style={buttonStyle} disabled={busy || !!editor || (g.status !== "ACTIVE" && !g.databaseReady)}
                 onClick={() => void groupStatus(g)}>{g.status === "ACTIVE" ? "Suspend" : "Activate"}</button>

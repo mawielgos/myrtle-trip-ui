@@ -25,7 +25,7 @@ function configure(groups = [A], permissionStatus = 200, systemAdministrator = t
   });
 }
 beforeEach(() => {
-  window.history.replaceState(null, "", "/secure/");
+  window.history.replaceState(null, "", "/");
   vi.clearAllMocks();
   vi.stubGlobal("fetch", fetchMock);
   configure();
@@ -55,18 +55,18 @@ describe("Secure DEV gate for shared GEM", () => {
     configure([A, B]);
     render(<SecureDevApp transport={transport} />);
     fireEvent.change(await screen.findByLabelText("Group"), { target: { value: B.slug } });
-    expect(screen.getByRole("link", { name: "Open group" })).toHaveAttribute("href", "/secure/?group=other-group#/trips");
+    expect(screen.getByRole("link", { name: "Open group" })).toHaveAttribute("href", "/?group=other-group#/trips");
     expect(transport.bind).not.toHaveBeenCalled();
   });
   it("binds only the group chosen in the new URL", async () => {
-    window.history.replaceState(null, "", "/secure/?group=other-group#/trips");
+    window.history.replaceState(null, "", "/?group=other-group#/trips");
     configure([A, B]);
     render(<SecureDevApp transport={transport} />);
     expect(await screen.findByText("Shared GEM administration")).toBeInTheDocument();
     expect(transport.bind).toHaveBeenCalledExactlyOnceWith(B.groupId, csrf, expect.any(Function));
   });
   it("never falls back from an unauthorized explicit group", async () => {
-    window.history.replaceState(null, "", "/secure/?group=other-group");
+    window.history.replaceState(null, "", "/?group=other-group");
     render(<SecureDevApp transport={transport} />);
     expect(await screen.findByText("Choose an authorized group to continue.")).toBeInTheDocument();
     expect(transport.bind).not.toHaveBeenCalled();
@@ -79,28 +79,28 @@ describe("Secure DEV gate for shared GEM", () => {
     expect(screen.queryByRole("link", {name:"Return to GEM"})).not.toBeInTheDocument();
   });
   it("opens the System Administration mode without a group binding", async () => {
-    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    window.history.replaceState(null, "", "/?admin=1#/system");
     render(<SecureDevApp transport={transport} />);
     expect(await screen.findByText("System administration mode")).toBeInTheDocument();
     expect(transport.bind).not.toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: "Open group" })).toHaveAttribute("href", "/secure/?group=myrtle-beach#/trips");
+    expect(screen.getByRole("link", { name: "Open group" })).toHaveAttribute("href", "/?group=myrtle-beach#/trips");
   });
   it("provides a direct return to GEM for the sole authorized group", async () => {
-    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    window.history.replaceState(null, "", "/?admin=1#/system");
     render(<SecureDevApp transport={transport} />);
-    expect(await screen.findByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/secure/?group=myrtle-beach#/trips");
+    expect(await screen.findByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/?group=myrtle-beach#/trips");
     expect(transport.bind).not.toHaveBeenCalled();
   });
   it("returns to explicit group selection when multiple groups are authorized", async () => {
     configure([A, B]);
-    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    window.history.replaceState(null, "", "/?admin=1#/system");
     render(<SecureDevApp transport={transport} />);
-    expect(await screen.findByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/secure/");
+    expect(await screen.findByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/");
     expect(transport.bind).not.toHaveBeenCalled();
   });
   it("does not grant System Administration to a Commissioner", async () => {
     configure([A], 200, false);
-    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    window.history.replaceState(null, "", "/?admin=1#/system");
     render(<SecureDevApp transport={transport} />);
     expect(await screen.findByText("Choose an authorized group to continue.")).toBeInTheDocument();
     expect(screen.queryByText("System administration mode")).not.toBeInTheDocument();

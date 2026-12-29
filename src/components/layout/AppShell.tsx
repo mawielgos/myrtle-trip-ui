@@ -78,7 +78,7 @@ export default function AppShell({ secureHeader, suppressBusiness = false, syste
               <span className="gem-nav-full">{label}</span><span className="gem-nav-short" aria-hidden="true">{short}</span>
             </NavLink>
           ))}
-          {systemAdminAvailable && !systemOnly && <a className="gem-nav-link" href="/secure/?admin=1#/system"
+          {systemAdminAvailable && !systemOnly && <a className="gem-nav-link" href="/?admin=1#/system"
             onClick={blockNavigationWhenBusy} aria-disabled={appBusy} tabIndex={appBusy ? -1 : undefined} title="System Administration">
             <span className="gem-nav-full">System Administration</span><span className="gem-nav-short" aria-hidden="true">System</span>
           </a>}

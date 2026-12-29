@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:integration": "playwright test --config=playwright.integration.config.ts",
-    "build:secure": "vite build --config vite.secure.config.js"
+    "build:secure": "npm run build"
   },
   "dependencies": {
     "axios": "^1.14.0",

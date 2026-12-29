@@ -10,8 +10,8 @@ afterEach(() => {
 
 describe("App navigation sidebar", () => {
   it("offers a full-document return to GEM only from system mode with authorized groups", () => {
-    const { rerender } = render(<MemoryRouter><AppShell systemOnly returnToGemHref="/secure/?group=myrtle-beach#/trips" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/secure/?group=myrtle-beach#/trips");
+    const { rerender } = render(<MemoryRouter><AppShell systemOnly returnToGemHref="/?group=myrtle-beach#/trips" /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/?group=myrtle-beach#/trips");
     expect(screen.queryByRole("link", { name: "Events" })).not.toBeInTheDocument();
     rerender(<MemoryRouter><AppShell systemOnly /></MemoryRouter>);
     expect(screen.queryByRole("link", { name: "Return to GEM" })).not.toBeInTheDocument();

@@ -35,7 +35,24 @@
 .gem-secure-group label { font-weight: 650; }
 .gem-secure-group select { max-width: 340px; min-height: 40px; }
 
-.gem-secure-admin-header { padding-bottom: 12px; border-bottom: 1px solid var(--gem-border); margin-bottom: 16px; }
+/* Both local DEV modes use the same unmistakable environment strip.
+   This header is supplied only by the DEV runtime UI, not the ordinary shell. */
+.gem-secure-admin-header {
+  align-items: center;
+  background: #ffe1a3;
+  border: 1px solid #d68b28;
+  border-left: 6px solid #b45309;
+  border-radius: 7px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.gem-secure-admin-header .gem-secure-muted {
+  color: #713b09;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
 .gem-secure-admin-header > div:first-child { display: grid; gap: 4px; }
 @media (max-width: 600px) {
   .gem-secure-account { width: 100%; }
