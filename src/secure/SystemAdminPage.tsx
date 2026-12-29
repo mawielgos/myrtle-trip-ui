@@ -8,7 +8,7 @@ import type { Overview, Group, User, AccessRequest } from "./systemAdminApi";
 import "./systemAdmin.css";
 
 type Tab = "Groups" | "Administrators" | "Access Requests" | "Activity";
-type Editor = { kind: "group"; group?: Group } | { kind: "user"; user: User } | { kind: "approve"; request: AccessRequest };
+type Editor = { kind: "group"; group?: Group } | { kind: "user"; user: User } | { kind: "approve"; request: AccessRequest } | { kind: "invite" };
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase();
 const date = (value: string) => new Date(value).toLocaleString();
 const messageOf = (e: unknown) => e instanceof Error ? e.message : "Request failed. Refresh before retrying.";
@@ -114,7 +114,7 @@ export default function SystemAdminPage({ token, onAccessLost, onPermissionsChan
         {(["Groups","Administrators","Access Requests","Activity"] as Tab[]).map(t => <button key={t} style={t === tab ? primaryButtonStyle : buttonStyle}
           aria-pressed={t === tab} disabled={busy} onClick={() => { setTab(t); setEditor(null); setError(""); setNotice(""); }}>{t}</button>)}
       </nav>
-      {editor && <EditorForm key={editor.kind === "group" ? editor.group?.groupId ?? "new" : editor.kind === "user" ? editor.user.userId : editor.request.requestId}
+      {editor && <EditorForm key={editor.kind === "group" ? editor.group?.groupId ?? "new" : editor.kind === "user" ? editor.user.userId : editor.kind === "approve" ? editor.request.requestId : "invite"}
         editor={editor} data={data} busy={busy} close={() => setEditor(null)} save={save}/>}
       {tab === "Groups" && <section style={sectionStyle}>
         <div className="gem-system-section-heading"><h2>Groups</h2><button style={primaryButtonStyle} disabled={busy || !!editor || data.availableDatabases < 1} onClick={() => setEditor({kind:"group"})}>Add Group</button></div>
@@ -134,15 +134,32 @@ export default function SystemAdminPage({ token, onAccessLost, onPermissionsChan
         </div>
       </section>}
       {tab === "Administrators" && <section style={sectionStyle}>
-        <h2>Administrators</h2>
-        <p className="gem-secure-muted">Invite a user in Cognito first. After their initial sign-in, approve their GEM access request.</p>
+        <div className="gem-system-section-heading"><h2>Administrators</h2>
+          <button style={primaryButtonStyle} disabled={busy || !!editor || !data.invitationsEnabled || !data.groups.length}
+            onClick={() => setEditor({kind:"invite"})}>Invite Commissioner</button>
+        </div>
+        <p className="gem-secure-muted">{data.invitationsEnabled
+          ? "Invite a new Commissioner and assign their groups. Existing Cognito users can still request GEM access."
+          : "DEV invitations are not configured. Existing Cognito users can request GEM access after signing in."}</p>
+        <div className="gem-system-table gem-system-administrator-table">
         {data.users.map(u => <div className="gem-system-row" key={u.userId}>
           <div><strong>{u.displayName}{u.userId === data.currentUserId ? " (you)" : ""}</strong><small>{u.email ?? "No verified email recorded"}</small></div>
           <div><span className={"gem-system-badge " + (u.active ? "active" : "suspended")}>{u.active ? "Active" : "Inactive"}</span>
             <small>{u.systemAdmin ? "System Administrator" : "Commissioner account"}</small>
+            {u.invitationStatus === "AWAITING_FIRST_SIGN_IN" && <small>Awaiting first sign-in</small>}
+            {u.invitationStatus === "ACCEPTED" && <small>First sign-in completed</small>}
             <small>{u.groupIds.map(id => groupsById.get(id) ?? "Unknown group").join(", ") || "No Commissioner assignments"}</small></div>
-          <div className="gem-system-actions"><button style={buttonStyle} disabled={busy || !!editor} onClick={() => setEditor({kind:"user", user:u})}>Edit</button></div>
+          <div className="gem-system-actions">
+            <button style={buttonStyle} disabled={busy || !!editor} onClick={() => setEditor({kind:"user", user:u})}>Edit</button>
+            {data.invitationsEnabled && u.invitationStatus === "AWAITING_FIRST_SIGN_IN" && u.active && !u.systemAdmin && u.groupIds.length > 0 && u.email && u.userId !== data.currentUserId &&
+              <button style={buttonStyle} disabled={busy || !!editor} onClick={async () => {
+                if (await confirmDialog({title:"Resend initial invitation", message:`Request a new temporary password email for ${u.email}? Only an unused initial invitation is eligible. The previous temporary password will no longer work.`,
+                  severity:"warning",confirmText:"Resend invitation"}))
+                  await save("users/" + u.userId + "/resend-invitation","POST");
+              }}>Resend initial invitation</button>}
+          </div>
         </div>)}
+        </div>
       </section>}
       {tab === "Access Requests" && <section style={sectionStyle}>
         <h2>Access Requests</h2>
@@ -173,8 +190,10 @@ function EditorForm({ editor,data,busy,close,save }: { editor: Editor; data: Ove
   const user = editor.kind === "user" ? editor.user : undefined;
   const group = editor.kind === "group" ? editor.group : undefined;
   const request = editor.kind === "approve" ? editor.request : undefined;
+  const invite = editor.kind === "invite";
   const self = user?.userId === data.currentUserId;
   const [name,setName] = useState(user?.displayName ?? group?.displayName ?? request?.displayName ?? "");
+  const [email,setEmail] = useState("");
   const [slug,setSlug] = useState(group?.slug ?? "");
   const [active,setActive] = useState(user?.active ?? true);
   const [systemAdmin,setSystemAdmin] = useState(user?.systemAdmin ?? false);
@@ -184,6 +203,11 @@ function EditorForm({ editor,data,busy,close,save }: { editor: Editor; data: Ove
     e.preventDefault();
     if (editor.kind === "group") {
       await (group ? save("groups/" + group.groupId,"PUT",{displayName:name,updatedAt:group.updatedAt}) : save("groups","POST",{displayName:name,slug}));
+    } else if (invite) {
+      if (!groupIds.length || !email.trim()) return;
+      if (!await confirmDialog({title:"Invite Commissioner",message:`Create a Commissioner account for ${name} and request a Cognito invitation email to ${email.trim()}? This sends a real DEV email.`,
+        confirmText:"Send invitation"})) return;
+      await save("invitations","POST",{displayName:name,email:email.trim(),groupIds});
     } else {
       if (user && (user.systemAdmin !== systemAdmin || user.active !== active || user.groupIds.length !== groupIds.length || user.groupIds.some(id => !groupIds.includes(id)))) {
         if (!await confirmDialog({title:"Change access",message:`Update roles and access for ${name}?`,confirmText:"Save changes"})) return;
@@ -193,7 +217,7 @@ function EditorForm({ editor,data,busy,close,save }: { editor: Editor; data: Ove
         save("requests/"+request!.requestId+"/approve","POST",{displayName:name,systemAdmin,groupIds}));
     }
   }}>
-    <h2>{editor.kind === "group" ? group ? "Edit Group" : "Add Group" : user ? "Edit Administrator" : "Approve Access Request"}</h2>
+    <h2>{editor.kind === "group" ? group ? "Edit Group" : "Add Group" : user ? "Edit Administrator" : invite ? "Invite Commissioner" : "Approve Access Request"}</h2>
     <fieldset disabled={busy} className="gem-system-fields">
       <label>Display name<input required maxLength={150} style={inputStyle} value={name} onChange={e => setName(e.target.value)}/></label>
       {editor.kind === "group" ? <>
@@ -201,9 +225,11 @@ function EditorForm({ editor,data,busy,close,save }: { editor: Editor; data: Ove
           value={slug} onChange={e => setSlug(e.target.value)}/></label>
         {!group && <small>A verified empty database will be assigned automatically. Activate the group when ready.</small>}
       </> : <>
-        <div className="gem-system-account-email">{user?.email ?? request?.verifiedEmail}</div>
+        {invite ? <label>Email address<input type="email" required maxLength={128} style={inputStyle} value={email}
+          onChange={e => setEmail(e.target.value)}/></label> :
+          <div className="gem-system-account-email">{user?.email ?? request?.verifiedEmail}</div>}
         {user && <label className="gem-system-check"><input type="checkbox" checked={active} disabled={self} onChange={e => setActive(e.target.checked)}/> Active account</label>}
-        <label className="gem-system-check"><input type="checkbox" checked={systemAdmin} disabled={self} onChange={e => setSystemAdmin(e.target.checked)}/> System Administrator (MFA required)</label>
+        {!invite && <label className="gem-system-check"><input type="checkbox" checked={systemAdmin} disabled={self} onChange={e => setSystemAdmin(e.target.checked)}/> System Administrator (MFA required)</label>}
         <fieldset className="gem-system-assignments"><legend>Commissioner assignments</legend>
           {data.groups.map(g => <label className="gem-system-check" key={g.groupId}><input type="checkbox" checked={groupIds.includes(g.groupId)}
             onChange={e => setGroupIds(ids => e.target.checked ? [...ids,g.groupId] : ids.filter(id => id !== g.groupId))}/>{g.displayName} ({label(g.status)})</label>)}
@@ -212,6 +238,6 @@ function EditorForm({ editor,data,busy,close,save }: { editor: Editor; data: Ove
       </>}
     </fieldset>
     <div className="gem-system-actions"><button type="button" style={buttonStyle} disabled={busy} onClick={close}>Cancel</button>
-      <button type="submit" style={primaryButtonStyle} disabled={busy || !name.trim() || (!!request && !systemAdmin && !groupIds.length)}>{request ? "Approve account" : "Save"}</button></div>
+      <button type="submit" style={primaryButtonStyle} disabled={busy || !name.trim() || (!!request && !systemAdmin && !groupIds.length) || (invite && (!email.trim() || !groupIds.length))}>{request ? "Approve account" : invite ? "Review invitation" : "Save"}</button></div>
   </form>;
 }
