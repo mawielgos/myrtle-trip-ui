@@ -4,10 +4,11 @@ import AppRoutes from "../router/AppRoutes";
 import { buttonStyle, primaryButtonStyle, sectionStyle, selectStyle } from "../styles/uiStyles";
 import { getLogoutToken, getPermissions, getSession, statusOf } from "./secureDevApi";
 import type { GroupOption, LogoutToken, SecurePermissions, SecureSession } from "./secureDevApi";
+import SystemAdminPage, { AccessRequestForm } from "./SystemAdminPage";
 import type { SecureTransport } from "./secureTransport";
 
 type Account = { session: SecureSession; logout: LogoutToken };
-type Ready = Account & { kind: "ready"; permissions: SecurePermissions; group?: GroupOption };
+type Ready = Account & { kind: "ready"; permissions: SecurePermissions; group?: GroupOption; systemMode: boolean };
 type State = { kind: "loading" | "signedOut" | "error" } |
   (Account & { kind: "denied" | "unavailable" }) | Ready;
 
@@ -21,7 +22,7 @@ function Brand() {
   </div>;
 }
 function GroupChooser({ groups, current, disabled }: { groups: GroupOption[]; current?: GroupOption; disabled: boolean }) {
-  const [selection, setSelection] = useState(current?.slug ?? "");
+  const [selection, setSelection] = useState(current?.slug ?? (groups.length === 1 ? groups[0].slug : ""));
   const valid = groups.find(group => group.slug === selection);
   if (groups.length === 1 && current) return <strong>{current.displayName}</strong>;
   if (!groups.length) return null;
@@ -49,7 +50,7 @@ function AccountHeader({ state, signingOut, beginLogout }: {
   return <header className="gem-secure-heading gem-secure-admin-header">
     <div>
       <span className="gem-secure-muted">Secure DEV</span>
-      {state.kind === "ready" && <GroupChooser groups={state.permissions.authorizedGroups} current={state.group} disabled={signingOut} />}
+      {state.kind === "ready" && <GroupChooser key={state.permissions.authorizedGroups.map(g => g.groupId).join(",")} groups={state.permissions.authorizedGroups} current={state.group} disabled={signingOut} />}
     </div>
     <div className="gem-secure-account">
       <div className="gem-secure-user">
@@ -88,16 +89,19 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
         }
         if (abort.signal.aborted) return;
         const groups = permissions.authorizedGroups;
-        const requested = new URLSearchParams(window.location.search).get("group");
+        const params = new URLSearchParams(window.location.search);
+        const requested = params.get("group");
+        const adminRequested = params.get("admin") === "1";
+        const systemMode = permissions.systemAdministrator && (adminRequested || (!requested && !groups.length));
         // A URL specifying an unauthorized group never falls back to another one.
-        const group = requested ? groups.find(option => option.slug === requested) :
+        const group = adminRequested || systemMode ? undefined : requested ? groups.find(option => option.slug === requested) :
           groups.length === 1 ? groups[0] : undefined;
         if (group) {
           transport.bind(group.groupId, logout, status => {
             setState(status === 401 ? { kind: "signedOut" } : { kind: status === 403 ? "denied" : "unavailable", session, logout });
           });
         }
-        setState({ kind: "ready", session, logout, permissions, group });
+        setState({ kind: "ready", session, logout, permissions, group, systemMode });
       } catch (error) {
         if (!abort.signal.aborted) setState({ kind: statusOf(error) === 401 ? "signedOut" : "error" });
       }
@@ -107,7 +111,7 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
   }, [transport]);
 
   useEffect(() => {
-    if (state.kind !== "ready" || !state.group || signingOut) return;
+    if (state.kind !== "ready" || (!state.group && !state.systemMode) || signingOut) return;
     const ready = state;
     let pending: AbortController | undefined;
     async function revalidate() {
@@ -118,7 +122,8 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
         const permissions = await getPermissions(check.signal);
         if (check.signal.aborted) return;
         if (session.issuer !== ready.session.issuer || session.subject !== ready.session.subject ||
-            !permissions.authorizedGroups.some(group => group.groupId === ready.group?.groupId)) {
+            (ready.systemMode ? !permissions.systemAdministrator :
+              !permissions.authorizedGroups.some(group => group.groupId === ready.group?.groupId))) {
           transport.revoke();
           setState({ kind: "error" });
         } else {
@@ -150,9 +155,16 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
     setSigningOut(true);
   }
 
-  if (state.kind === "ready" && state.group) {
+  if (state.kind === "ready" && (state.group || state.systemMode)) {
     return <AppDialogProvider>
-      <AppRoutes secure suppressBusiness={signingOut} secureHeader={
+      <AppRoutes secure suppressBusiness={signingOut} systemAdminAvailable={state.permissions.systemAdministrator}
+        returnToGemHref={state.systemMode && state.permissions.authorizedGroups.length > 0 ?
+          (state.permissions.authorizedGroups.length === 1 ? groupUrl(state.permissions.authorizedGroups[0].slug) : "/secure/") : undefined}
+        systemPage={state.systemMode ? <SystemAdminPage token={state.logout}
+          onAccessLost={status => { transport.revoke(); setState(status === 401 ? { kind: "signedOut" } :
+            { kind: status === 403 ? "denied" : "unavailable", session: state.session, logout: state.logout }); }}
+          onPermissionsChanged={permissions => setState(current => current.kind === "ready" && current.systemMode ? { ...current, permissions } : current)}
+        /> : undefined} secureHeader={
         <AccountHeader state={state} signingOut={signingOut} beginLogout={beginLogout} />
       } />
     </AppDialogProvider>;
@@ -176,12 +188,15 @@ export default function SecureDevApp({ transport }: { transport: SecureTransport
         <AccountHeader state={state} signingOut={signingOut} beginLogout={beginLogout} />
         {signingOut ? <p role="status">Signing out...</p> : state.kind === "denied" ? <>
           <p role="alert">Access denied. Contact your System Administrator or sign in again.</p>
+          {state.session.verifiedEmail && <AccessRequestForm token={state.logout} />}
           <SignInLink label="Sign in again" />
         </> : state.kind === "unavailable" ? <>
           <p role="alert">GEM could not verify your permissions. No group data is available.</p>
           <button style={buttonStyle} onClick={retry}>Retry</button>
         </> : <p>{state.permissions.authorizedGroups.length ? "Choose an authorized group to continue." :
             "No active groups are available for your account."}</p>}
+        {!signingOut && state.kind === "ready" && state.permissions.systemAdministrator &&
+          <a className="gem-secure-link" style={buttonStyle} href="/secure/?admin=1#/system">System Administration</a>}
       </>}
     </div>
   </main>;

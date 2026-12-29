@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import SecureDevApp from "./SecureDevApp";
 
 vi.mock("../router/AppRoutes", () => ({
-  default: ({ secure, secureHeader, suppressBusiness }: { secure: boolean; secureHeader: ReactNode; suppressBusiness: boolean }) =>
-    <div>{secureHeader}{secure && !suppressBusiness && <div>Shared GEM administration</div>}</div>,
+  default: ({ secure, secureHeader, suppressBusiness, systemPage, returnToGemHref }: { secure: boolean; secureHeader: ReactNode; suppressBusiness: boolean; systemPage?: ReactNode; returnToGemHref?: string }) =>
+    <div>{secureHeader}{returnToGemHref && !suppressBusiness && <a href={returnToGemHref}>Return to GEM</a>}{secure && !suppressBusiness && (systemPage ? <div>System administration mode</div> : <div>Shared GEM administration</div>)}</div>,
 }));
 const A = { groupId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", slug: "myrtle-beach", displayName: "Myrtle Beach", commissioner: true };
 const B = { groupId: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb", slug: "other-group", displayName: "Other Golf Group", commissioner: true };
@@ -16,11 +16,11 @@ const transport = { bind: vi.fn(), revoke: vi.fn() };
 function reply(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
 }
-function configure(groups = [A], permissionStatus = 200) {
+function configure(groups = [A], permissionStatus = 200, systemAdministrator = true) {
   fetchMock.mockImplementation(url => {
     if (url === "/api/auth/session") return reply(session);
     if (url === "/api/auth/csrf") return reply(csrf);
-    if (url === "/api/auth/permissions") return reply({ authorized: true, systemAdministrator: true, authorizedGroups: groups }, permissionStatus);
+    if (url === "/api/auth/permissions") return reply({ authorized: true, systemAdministrator, authorizedGroups: groups }, permissionStatus);
     throw new Error("Unexpected API request: " + url);
   });
 }
@@ -74,7 +74,36 @@ describe("Secure DEV gate for shared GEM", () => {
   it("does not mount business routes without any active groups", async () => {
     configure([]);
     render(<SecureDevApp transport={transport} />);
-    expect(await screen.findByText("No active groups are available for your account.")).toBeInTheDocument();
+    expect(await screen.findByText("System administration mode")).toBeInTheDocument();
+    expect(transport.bind).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", {name:"Return to GEM"})).not.toBeInTheDocument();
+  });
+  it("opens the System Administration mode without a group binding", async () => {
+    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    render(<SecureDevApp transport={transport} />);
+    expect(await screen.findByText("System administration mode")).toBeInTheDocument();
+    expect(transport.bind).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Open group" })).toHaveAttribute("href", "/secure/?group=myrtle-beach#/trips");
+  });
+  it("provides a direct return to GEM for the sole authorized group", async () => {
+    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    render(<SecureDevApp transport={transport} />);
+    expect(await screen.findByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/secure/?group=myrtle-beach#/trips");
+    expect(transport.bind).not.toHaveBeenCalled();
+  });
+  it("returns to explicit group selection when multiple groups are authorized", async () => {
+    configure([A, B]);
+    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    render(<SecureDevApp transport={transport} />);
+    expect(await screen.findByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/secure/");
+    expect(transport.bind).not.toHaveBeenCalled();
+  });
+  it("does not grant System Administration to a Commissioner", async () => {
+    configure([A], 200, false);
+    window.history.replaceState(null, "", "/secure/?admin=1#/system");
+    render(<SecureDevApp transport={transport} />);
+    expect(await screen.findByText("Choose an authorized group to continue.")).toBeInTheDocument();
+    expect(screen.queryByText("System administration mode")).not.toBeInTheDocument();
     expect(transport.bind).not.toHaveBeenCalled();
   });
   it.each([403, 503])("fails closed on registry status %s", async status => {

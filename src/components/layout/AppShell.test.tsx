@@ -9,6 +9,16 @@ afterEach(() => {
 });
 
 describe("App navigation sidebar", () => {
+  it("offers a full-document return to GEM only from system mode with authorized groups", () => {
+    const { rerender } = render(<MemoryRouter><AppShell systemOnly returnToGemHref="/secure/?group=myrtle-beach#/trips" /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Return to GEM" })).toHaveAttribute("href", "/secure/?group=myrtle-beach#/trips");
+    expect(screen.queryByRole("link", { name: "Events" })).not.toBeInTheDocument();
+    rerender(<MemoryRouter><AppShell systemOnly /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: "Return to GEM" })).not.toBeInTheDocument();
+    rerender(<MemoryRouter><AppShell /></MemoryRouter>);
+    expect(screen.queryByRole("link", { name: "Return to GEM" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Events" })).toBeInTheDocument();
+  });
   it("collapses and restores the saved preference across mounts with accessible navigation", () => {
     const { unmount } = render(<MemoryRouter><AppShell /></MemoryRouter>);
     const collapse = screen.getByRole("button", { name: "Collapse sidebar" });

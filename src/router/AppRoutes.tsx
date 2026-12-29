@@ -34,10 +34,16 @@ import PlayerEditPage from "../pages/PlayerEditPage";
 import TripManualScoreHistoryPage from "../pages/TripManualScoreHistoryPage";
 import TripPlayerMaintenancePage from "../pages/TripPlayerMaintenancePage";
 
-export default function AppRoutes({ secure = false, secureHeader, suppressBusiness = false }: {
-  secure?: boolean; secureHeader?: ReactNode; suppressBusiness?: boolean;
+export default function AppRoutes({ secure = false, secureHeader, suppressBusiness = false, systemAdminAvailable = false, systemPage, returnToGemHref }: {
+  secure?: boolean; secureHeader?: ReactNode; suppressBusiness?: boolean; systemAdminAvailable?: boolean; systemPage?: ReactNode; returnToGemHref?: string;
 } = {}) {
   const Router = secure ? HashRouter : BrowserRouter;
+  if (secure && systemPage) return <Router><Routes>
+    <Route element={<AppShell secureHeader={secureHeader} suppressBusiness={suppressBusiness} systemOnly returnToGemHref={returnToGemHref} />}>
+      <Route path="/system" element={systemPage} />
+      <Route path="*" element={<Navigate to="/system" replace />} />
+    </Route>
+  </Routes></Router>;
   return (
     <Router>
       <ScrollToTop />
@@ -46,7 +52,7 @@ export default function AppRoutes({ secure = false, secureHeader, suppressBusine
 
         {!secure && <Route path="/participant" element={<ParticipantPortalPage />} />}
 
-        <Route element={<AppShell secureHeader={secureHeader} suppressBusiness={suppressBusiness} />}>
+        <Route element={<AppShell secureHeader={secureHeader} suppressBusiness={suppressBusiness} systemAdminAvailable={secure && systemAdminAvailable} />}>
           <Route path="/trips" element={<TripsPage />} />
           <Route path="/trips/new" element={<TripCreatePage />} />
           <Route path="/trips/:tripId/edit" element={<TripCreatePage />} />

@@ -1,0 +1,30 @@
+.gem-system-page { display:grid; gap:16px; min-width:0; }
+.gem-system-title,.gem-system-section-heading { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.gem-system-title h1,.gem-system-section-heading h2,.gem-system-page h2 { margin:0 0 6px; }
+.gem-system-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:14px; }
+.gem-system-stats span { display:grid; gap:4px; color:#526474; }
+.gem-system-stats strong { font-size:24px; color:#132b3e; }
+.gem-system-tabs,.gem-system-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.gem-system-row { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,auto); gap:14px; align-items:center; padding:14px 0; border-top:1px solid #e0e5e8; }
+.gem-system-row small,.gem-system-audit small { display:block; color:#526474; overflow-wrap:anywhere; margin-top:4px; }
+.gem-system-row strong { overflow-wrap:anywhere; }
+.gem-system-actions { justify-content:flex-end; }
+.gem-system-badge { display:inline-block; background:#eef2f5; color:#324554; border-radius:16px; padding:4px 9px; font-size:13px; font-weight:700; }
+.gem-system-badge.active { color:#176633; background:#e8f5ea; }
+.gem-system-badge.suspended { color:#8f3b2b; background:#fff1ec; }
+.gem-system-badge.provisioning { color:#805917; background:#fff4d9; }
+.gem-system-form { display:grid; gap:12px; }
+.gem-system-form label:not(.gem-system-check) { display:grid; gap:5px; }
+.gem-system-form input:not([type=checkbox]) { width:100%; box-sizing:border-box; }
+.gem-system-fields { display:grid; gap:12px; border:0; padding:0; margin:0; min-width:0; }
+.gem-system-assignments { display:grid; gap:10px; border:1px solid #d4dbe0; border-radius:8px; padding:12px; }
+.gem-system-check { display:flex; align-items:center; gap:9px; }
+.gem-system-editor { max-width:720px; }
+.gem-system-audit { padding:12px 0; border-top:1px solid #e0e5e8; }
+.gem-system-error,.gem-system-notice { border-radius:8px; padding:12px; }
+.gem-system-error { background:#fff0ed; color:#8f3b2b; }
+.gem-system-notice { background:#e8f5ea; color:#176633; }
+@media(max-width:750px) {
+  .gem-system-row { grid-template-columns:1fr; gap:8px; }
+  .gem-system-row .gem-system-actions { justify-content:flex-start; }
+}

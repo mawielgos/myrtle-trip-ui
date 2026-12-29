@@ -10,8 +10,8 @@ const navigation = [
   { to: "/admin/players", label: "Player Master", short: "Players" },
 ];
 
-export default function AppShell({ secureHeader, suppressBusiness = false }: {
-  secureHeader?: ReactNode; suppressBusiness?: boolean;
+export default function AppShell({ secureHeader, suppressBusiness = false, systemAdminAvailable = false, systemOnly = false, returnToGemHref }: {
+  secureHeader?: ReactNode; suppressBusiness?: boolean; systemAdminAvailable?: boolean; systemOnly?: boolean; returnToGemHref?: string;
 } = {}) {
   const [appBusy, setAppBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
@@ -57,7 +57,12 @@ export default function AppShell({ secureHeader, suppressBusiness = false }: {
           <span className="gem-sidebar-toggle-text">Collapse</span>
         </button>
         <nav className="gem-nav" aria-label="Primary navigation">
-          {navigation.map(({ to, label, short }) => (
+          {systemOnly && returnToGemHref && !suppressBusiness && <a className="gem-nav-link" href={returnToGemHref}
+            onClick={blockNavigationWhenBusy} aria-disabled={appBusy} tabIndex={appBusy ? -1 : undefined}
+            aria-label="Return to GEM" title="Return to GEM">
+            <span className="gem-nav-full">‹ Return to GEM</span><span className="gem-nav-short" aria-hidden="true">GEM</span>
+          </a>}
+          {(systemOnly ? [{ to: "/system", label: "System Administration", short: "System" }] : navigation).map(({ to, label, short }) => (
             <NavLink
               key={to}
               to={to}
@@ -73,6 +78,10 @@ export default function AppShell({ secureHeader, suppressBusiness = false }: {
               <span className="gem-nav-full">{label}</span><span className="gem-nav-short" aria-hidden="true">{short}</span>
             </NavLink>
           ))}
+          {systemAdminAvailable && !systemOnly && <a className="gem-nav-link" href="/secure/?admin=1#/system"
+            onClick={blockNavigationWhenBusy} aria-disabled={appBusy} tabIndex={appBusy ? -1 : undefined} title="System Administration">
+            <span className="gem-nav-full">System Administration</span><span className="gem-nav-short" aria-hidden="true">System</span>
+          </a>}
         </nav>
       </aside>
       <main className="gem-main">
